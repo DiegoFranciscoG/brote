@@ -1,0 +1,28 @@
+# La página con los datos guardados en data/.
+#   docker compose up --build                     abre http://localhost:8080
+#   docker compose run --rm motor actualizar      busca una gaceta nueva y la guarda en data/
+services:
+  web:
+    build: .
+    image: brote:1.0.0
+    ports:
+      - "127.0.0.1:${BROTE_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  motor:
+    build:
+      context: .
+      target: motor
+    image: brote-motor:1.0.0
+    profiles: [motor]
+    environment:
+      BROTE_DATA: /data
+    volumes:
+      - ./data:/data
+      - ./entrada:/entrada:ro
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

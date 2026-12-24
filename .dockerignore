@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+**/node_modules
+**/dist
+**/test
+**/test-results
+art
+docs
+entrada
+publicado
+web/e2e
+web/public/datos
