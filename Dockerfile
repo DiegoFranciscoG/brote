@@ -1,5 +1,5 @@
 # Tres pasos: Julia arma los datos, Node arma la página y nginx las sirve.
-FROM julia:1.12.7-trixie AS motor
+FROM julia:1.13.5-trixie AS motor
 RUN apt-get update -qq \
   && apt-get install -y -qq --no-install-recommends ca-certificates curl poppler-utils \
   && rm -rf /var/lib/apt/lists/*
@@ -14,7 +14,7 @@ FROM motor AS datos
 COPY data data
 RUN julia --project=engine engine/bin/brote.jl publicar /publicado
 
-FROM node:24.24.0-alpine3.25 AS pagina
+FROM node:26.15.1-alpine3.25 AS pagina
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -22,7 +22,7 @@ COPY web .
 COPY --from=datos /publicado public/datos
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.31.3-alpine3.24
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
 USER root
 RUN apk upgrade --no-cache
 USER 101
