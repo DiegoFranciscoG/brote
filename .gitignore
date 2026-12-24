@@ -1,0 +1,25 @@
+# Nunca se sube
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Se genera
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+publicado/
+web/public/datos/
+*.cov
+__pycache__/
+*.duckdb
+*.tmp
+
+# Editores y sistema
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

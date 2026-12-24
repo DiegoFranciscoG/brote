@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+data/*.csv linguist-generated
+engine/Manifest.toml linguist-generated
+web/src/home/map.json linguist-generated
