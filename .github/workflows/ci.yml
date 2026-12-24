@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secretos:
+    name: Escaneo de secretos (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Instalar gitleaks 8.30.1 (SHA-256 verificado)
+        run: |
+          curl -fsSL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks
+      - name: Escanear historial completo
+        run: ./gitleaks git . -c .gitleaks.toml --redact --verbose --exit-code 1
+
+  motor:
+    name: Lector y cálculo (Julia)
+    runs-on: ubuntu-24.04
+    needs: secretos
+    container: julia:1.12.7-trixie
+    env:
+      JULIA_NUM_THREADS: auto
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Poppler, que abre los PDF, y curl
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl poppler-utils
+      - name: Dependencias exactas del Manifest
+        run: julia --project=engine -e 'using Pkg; Pkg.instantiate()'
+      - name: Pruebas con una gaceta inventada
+        run: julia --project=engine engine/test/runtests.jl
+      - name: Publicar los datos guardados
+        run: julia --project=engine engine/bin/brote.jl publicar publicado
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: publicado
+          path: publicado
+          retention-days: 3
+
+  pagina:
+    name: Página
+    runs-on: ubuntu-24.04
+    needs: motor
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: publicado
+          path: web/public/datos
+      - name: Estilo, tipos, pruebas y construcción
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run build
+      - name: Pruebas en navegador (computadora, teléfono y accesibilidad)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+  contenedor:
+    name: Docker de punta a punta y Trivy
+    runs-on: ubuntu-24.04
+    needs: pagina
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Levantar
+        run: docker compose up -d --build --wait
+      - name: Sirve los datos y no corre como root
+        run: |
+          curl -fsS http://localhost:8080/datos/brote.json | jq -e '.provinces | length == 24'
+          curl -fsSI http://localhost:8080/ | grep -i content-security-policy
+          test "$(docker compose exec -T web id -u)" != "0"
+      - name: Trivy (vulnerabilidades altas y críticas con arreglo)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 brote:1.0.0
