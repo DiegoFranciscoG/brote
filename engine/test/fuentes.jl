@@ -9,8 +9,10 @@ const LIST = """
 <li><a href="https://www.salud.gob.ec/otra-cosa.pdf">Gaceta de inmunoprevenibles</a></li></ul>"""
 
 "Un sitio del Ministerio de mentira: entrega lo que tenga y responde 404 a lo demás."
-site(pages) = url -> haskey(pages, url) ? Vector{UInt8}(pages[url]) : throw(SourceError("$url respondió 404"))
+site(pages; status = 404) = url -> haskey(pages, url) ? Vector{UInt8}(pages[url]) : throw(SourceError("$url respondió $status", status))
 const YEAR_PAGE = "https://www.salud.gob.ec/gacetas-vectoriales-2026/"
+const PAST_PAGE = "https://www.salud.gob.ec/gacetas-vectoriales-2025/"
+const PAST_LIST = """<a href="/wp-content/uploads/2025/12/G52.pdf">Gaceta Vectoriales SE – 52 – 2025</a>"""
 const PDF_49 = "https://www.salud.gob.ec/wp-content/uploads/2026/12/ETV_Gaceta_49.pdf"
 
 @testset "encuentra las gacetas por lo que dice el enlace y solo en el sitio del Ministerio" begin
@@ -39,17 +41,51 @@ end
 
 @testset "lee la gaceta nueva y sigue si otra falla" begin
     connection = Brote.open_store(Brote.Archive(mktempdir()))
-    attempts = Brote.update!(connection; today = Date(2026, 12, 24), fetch = site(Dict(YEAR_PAGE => LIST, PDF_49 => read(FILE))))
+    attempts, listings, problem = Brote.update!(connection; today = Date(2026, 12, 24),
+        fetch = site(Dict(PAST_PAGE => PAST_LIST, YEAR_PAGE => LIST, PDF_49 => read(FILE))))
+    @test problem === nothing && last(listings).week == EpiWeek(2026, 49)
+    attempts = filter(a -> a.week.year == 2026, attempts)
     @test [(a.week.week, a.ok) for a in attempts] == [(49, true), (48, false), (1, false)]
     @test Brote.latest_bulletin(connection) == EpiWeek(2026, 49)
-    again = Brote.update!(connection; today = Date(2026, 12, 24), fetch = site(Dict(YEAR_PAGE => LIST)))
-    @test isempty(again)
+    again = Brote.update!(connection; today = Date(2026, 12, 24), fetch = site(Dict(PAST_PAGE => PAST_LIST, YEAR_PAGE => LIST)))
+    @test isempty(again.attempts) && again.problem === nothing
+end
+
+@testset "media lista no se da por buena" begin
+    pages = Dict(PAST_PAGE => PAST_LIST)
+    listed(now; kw...) = Brote.list_bulletins(now; fetch = site(pages; kw...))
+    @test occursin("vectoriales-2026/ respondió 403", listed(EpiWeek(2026, 51); status = 403).problem)
+    @test occursin("respondió 404", listed(EpiWeek(2026, 51)).problem)
+    # En los primeros días del año la página nueva puede no existir todavía; que se niegue es otra cosa.
+    @test listed(EpiWeek(2026, 2)).problem === nothing
+    @test listed(EpiWeek(2026, 2); status = 403).problem !== nothing
+    pages[YEAR_PAGE] = "<p>En mantenimiento</p>"
+    @test listed(EpiWeek(2026, 51)).problem == "la página de 2026 no trae gacetas"
+    # En diciembre la página del año pasado ya no puede traer nada nuevo; en enero sí.
+    delete!(pages, PAST_PAGE)
+    pages[YEAR_PAGE] = LIST
+    @test listed(EpiWeek(2026, 51)).problem === nothing
+    @test occursin("vectoriales-2025/", listed(EpiWeek(2026, 2)).problem)
+end
+
+@testset "una gaceta vieja que falla no ensucia la página" begin
+    dir = mktempdir()
+    out = IOBuffer()
+    withenv("BROTE_DATA" => dir) do
+        Brote.main(["leer", FILE, "--url", PDF_49]; io = out)
+        pages = site(Dict(PAST_PAGE => PAST_LIST, YEAR_PAGE => LIST))
+        @test Brote.main(["actualizar", "--anteriores", "1"]; io = out, fetch = pages, today = Date(2026, 12, 24)) == 1
+        @test last(Brote.read_status(Brote.Archive(dir))) === nothing
+    end
+    said = String(take!(out))
+    @test occursin("La lista del Ministerio tiene 4 gacetas; la última es 2026-S49.", said)
+    @test occursin("FALLÓ  2026-S48", said)
 end
 
 @testset "un enlace que promete una semana y entrega otra se rechaza" begin
     wrong = replace(LIST, "49 &#8211;" => "47 &#8211;")
     connection = Brote.open_store(Brote.Archive(mktempdir()))
-    attempts = Brote.update!(connection; today = Date(2026, 12, 24), fetch = site(Dict(YEAR_PAGE => wrong, PDF_49 => read(FILE))))
+    attempts = Brote.update!(connection; today = Date(2026, 12, 24), fetch = site(Dict(YEAR_PAGE => wrong, PDF_49 => read(FILE)))).attempts
     @test !any(a -> a.ok, attempts)
     @test any(a -> occursin("el PDF es de 2026-S49", a.message), attempts)
 end

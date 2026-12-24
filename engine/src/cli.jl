@@ -48,7 +48,7 @@ function show_verdicts(io, verdicts)
 end
 
 "Punto de entrada. Devuelve 0 si todo salió bien, 1 si algo no se pudo leer y 2 si la orden está mal."
-function main(args; io = stdout, fetch = download_bytes)
+function main(args; io = stdout, fetch = download_bytes, today = Dates.today())
     isempty(args) && (print(io, HELP); return 2)
     first(args) in ("ayuda", "--help", "-h") && (print(io, HELP); return 0)
     chosen = get(ENV, "BROTE_DATA", "")
@@ -56,19 +56,16 @@ function main(args; io = stdout, fetch = download_bytes)
     command = first(args)
     if command == "actualizar"
         connection = open_store(archive)
-        attempts, problem = Attempt[], nothing
-        try
-            attempts = update!(connection; fetch, backfill = parse(Int, option(args, "--anteriores", "0")))
-        catch e
-            e isa SourceError || rethrow()
-            problem = e.message
-        end
+        attempts, listings, problem = update!(connection; today, fetch, backfill = parse(Int, option(args, "--anteriores", "0")))
+        isempty(listings) || println(io, "La lista del Ministerio tiene ", length(listings), " gacetas; la última es ", last(listings).week, ".")
         foreach(t -> println(io, t.ok ? "leída  " : "FALLÓ  ", t.week, ": ", t.message), attempts)
         problem === nothing || println(io, "FALLÓ  la lista del Ministerio: ", problem)
         isempty(attempts) && problem === nothing && println(io, "No hay gacetas nuevas.")
         any(t -> t.ok, attempts) && show_verdicts(io, forecast!(connection))
         save_store(connection, archive)
-        write_status(archive, attempts, problem)
+        # Una gaceta vieja que no se dejó leer no cambia lo que muestra la página.
+        newest = latest_bulletin(connection)
+        write_status(archive, filter(t -> newest === nothing || t.week > newest, attempts), problem)
         return problem === nothing && all(t -> t.ok, attempts) ? 0 : 1
     elseif command in ("leer", "comprobar") && length(args) >= 2
         checks = try

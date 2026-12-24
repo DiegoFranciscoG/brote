@@ -13,7 +13,10 @@ end
 
 struct SourceError <: Exception
     message::String
+    "Código HTTP con que se negó el sitio, o 0 si falló de otra forma."
+    status::Int
 end
+SourceError(message) = SourceError(message, 0)
 Base.showerror(io::IO, e::SourceError) = print(io, e.message)
 
 const ENTITIES = ("&#8211;" => "–", "&#8212;" => "—", "&ndash;" => "–", "&nbsp;" => " ", "&#160;" => " ", "&amp;" => "&", "&#038;" => "&")
@@ -80,26 +83,36 @@ function download_bytes(url; ask = curl, attempts = 3, pause = 8.0)
             return reply.body
         end
         # Una negativa es una respuesta: no se insiste.
-        reply.status in (401, 403, 404, 410) && throw(SourceError("$url respondió $(reply.status)"))
+        reply.status in (401, 403, 404, 410) && throw(SourceError("$url respondió $(reply.status)", reply.status))
         problem = reply.status == 0 ? reply.problem : "respondió $(reply.status)"
         attempt == attempts && throw(SourceError("$url: $problem"))
         sleep(pause * attempt)
     end
 end
 
-"Gacetas publicadas en los años pedidos. Un año sin página todavía no es un error si hay otro que sí."
-function list_bulletins(years; fetch = download_bytes)
+"Hasta esta semana la gaceta más nueva puede ser del año pasado, y la página del año nuevo no existir aún."
+const YEAR_START = 6
+
+"""
+Gacetas de la página de este año y de la del anterior. Si no se pudo leer la que puede traer una nueva,
+lo dice en `problem` aunque la otra sí se haya leído: ahí «no hay gacetas nuevas» sería mentira.
+"""
+function list_bulletins(now::EpiWeek; fetch = download_bytes)
+    starting = now.week <= YEAR_START
     listings, problems = Listing[], String[]
-    for year in years
+    for year in (now.year - 1, now.year)
+        matters = year == now.year || starting
         try
-            append!(listings, parse_listing(String(copy(fetch("$LIST_PAGE$year/")))))
+            found = parse_listing(String(copy(fetch("$LIST_PAGE$year/"))))
+            isempty(found) && matters && push!(problems, "la página de $year no trae gacetas")
+            append!(listings, found)
         catch e
             e isa SourceError || rethrow()
-            push!(problems, e.message)
+            unborn = e.status == 404 && year == now.year && starting
+            matters && !unborn && push!(problems, e.message)
         end
     end
-    isempty(listings) && throw(SourceError(isempty(problems) ? "la lista del Ministerio no trae gacetas" : join(problems, "; ")))
-    return sort!(listings; by = l -> l.week)
+    return (; listings = sort!(listings; by = l -> l.week), problem = isempty(problems) ? nothing : join(problems, "; "))
 end
 
 is_pdf(bytes) = length(bytes) > 1000 && bytes[1:5] == b"%PDF-"
@@ -114,11 +127,10 @@ end
 """
 Busca gacetas nuevas y guarda las que cuadran. Lee primero la más reciente: si algo falla después, lo
 importante ya está. `backfill` es cuántas gacetas anteriores que falten se leen además, para saber
-cuánto cambian los números con el tiempo.
+cuánto cambian los números con el tiempo. Devuelve también la lista que vio y si le faltó una parte.
 """
 function update!(connection; today = Dates.today(), fetch = download_bytes, backfill = 0)
-    current = EpiWeek(today).year
-    listings = list_bulletins(current-1:current; fetch)
+    listings, problem = list_bulletins(EpiWeek(today); fetch)
     newest = latest_bulletin(connection)
     pending = filter(l -> !has_bulletin(connection, l.week), listings)
     fresh = filter(l -> newest === nothing || l.week > newest, pending)
@@ -136,7 +148,7 @@ function update!(connection; today = Dates.today(), fetch = download_bytes, back
             push!(attempts, Attempt(listing.week, false, sprint(showerror, e)))
         end
     end
-    return attempts
+    return (; attempts, listings, problem)
 end
 
 "Lee un PDF ya descargado y lo guarda."
