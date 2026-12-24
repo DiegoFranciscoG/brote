@@ -1,0 +1,14 @@
+{
+  "name": "brote: dengue y fiebre en casa",
+  "short_name": "brote",
+  "lang": "es-EC",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ff561c",
+  "theme_color": "#ff561c",
+  "icons": [
+    { "src": "llanta-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "llanta-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

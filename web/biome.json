@@ -1,0 +1,20 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": { "enabled": true, "rules": { "style": { "noDescendingSpecificity": "off" } } },
+  "files": { "includes": ["src/**", "e2e/**", "test/**", "scripts/**", "*.ts", "!src/home/map.json"] },
+  "overrides": [
+    {
+      "includes": ["src/home/Territory.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": { "noStaticElementInteractions": "off", "noSvgWithoutTitle": "off", "useKeyWithClickEvents": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["src/home/Outlook.tsx", "src/how/How.tsx"],
+      "linter": { "rules": { "a11y": { "noNoninteractiveTabindex": "off" } } }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+.round > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.3rem;
+  justify-items: start;
+  padding: clamp(1.6rem, 4vw, 3.4rem) var(--borde);
+}
+
+.round .intro h1 {
+  font-size: clamp(2.8rem, 10.5vw, 9.4rem);
+  font-stretch: 140%;
+  font-weight: 860;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--blanco);
+}
+
+.places li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem var(--borde);
+}
+
+.places img {
+  width: 100%;
+  height: auto;
+}
+
+.places li > div {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.places h2 {
+  font-size: clamp(1.4rem, 2.2vw, 2rem);
+}
+
+.places p {
+  max-width: 34ch;
+}
+
+.places .again {
+  font-weight: 660;
+}
+
+.places .clean {
+  background: var(--agua);
+}
+
+.places .found {
+  background: var(--naranja);
+}
+
+.places .absent {
+  background: var(--zinc);
+}
+
+.places .absent img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.marks button {
+  min-height: 2.9rem;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--caucho);
+  background: none;
+  font-weight: 640;
+}
+
+.marks button:hover,
+.marks button[aria-pressed="true"] {
+  background: var(--caucho);
+  color: var(--blanco);
+}
+
+@media (min-width: 760px) {
+  .places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .places li {
+    padding: 0.8rem 2rem 0.8rem 0.8rem;
+  }
+}
+
+@media (min-width: 1360px) {
+  .places li {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    padding-inline: 1.6rem 2.6rem;
+  }
+}
+
+.history ol {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.round .remind {
+  background: var(--naranja);
+  padding-block: 3.5rem;
+}
+
+.round .remind .small {
+  color: inherit;
+}

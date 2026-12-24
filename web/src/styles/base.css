@@ -1,0 +1,388 @@
+/* Naranja de cámara de aire, caucho, zinc de techo y agua de llanta. Las letras del título son las del
+   costado de una llanta: anchas y pesadas. */
+:root {
+  --naranja: #ff561c;
+  --naranja-claro: #ffb79c;
+  --caucho: #15120f;
+  --zinc: #dce2e2;
+  --zinc-hondo: #aab5b6;
+  --agua: #bcd0d8;
+  --blanco: #fff;
+  --texto: var(--caucho);
+  --suave: #4b4f4e;
+  --borde: clamp(1.1rem, 4vw, 4rem);
+  --salto: clamp(3.5rem, 8vw, 7.5rem);
+  --titulo: "Anybody Variable", "Arial Black", sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  margin: 0;
+  background: var(--caucho);
+  color: var(--texto);
+  font:
+    400 1.125rem / 1.5 "Hanken Grotesk Variable",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+fieldset,
+table {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2 {
+  font-family: var(--titulo);
+  font-stretch: 118%;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3.6vw, 3.1rem);
+}
+
+p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 0.2em;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 4px solid var(--caucho);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--blanco);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  border: 0;
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  z-index: 5;
+  padding: 0.7rem 1.2rem;
+  background: var(--caucho);
+  color: var(--blanco);
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.page {
+  --fondo: var(--naranja);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+}
+
+.page[data-page="ronda"],
+.page[data-page="datos"] {
+  --fondo: var(--zinc);
+}
+
+.page > main {
+  flex: 1;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 2.5rem;
+  padding: 1.2rem var(--borde) 0.6rem;
+}
+
+.wordmark {
+  font-family: var(--titulo);
+  font-stretch: 150%;
+  font-weight: 880;
+  font-size: 1.9rem;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem clamp(1rem, 2.6vw, 2.2rem);
+  font-weight: 620;
+}
+
+.top nav a {
+  padding: 0.4rem 0;
+  text-decoration-color: transparent;
+}
+
+.top nav a:hover {
+  text-decoration-color: currentColor;
+}
+
+.top nav a[aria-current="page"] {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 0.22em;
+}
+
+.bottom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.4rem 3.5rem;
+  padding: 3rem var(--borde) 3.5rem;
+  background: var(--caucho);
+  color: #d6d3cf;
+  font-size: 1rem;
+}
+
+.lead {
+  font-size: clamp(1.15rem, 1.7vw, 1.4rem);
+  line-height: 1.42;
+}
+
+.small {
+  font-size: 1rem;
+  color: var(--suave);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  max-width: none;
+}
+
+.block {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 3.2rem;
+  padding: 0.7rem 1.4rem;
+  border: 3px solid var(--caucho);
+  background: var(--caucho);
+  color: var(--blanco);
+  font-weight: 660;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+}
+
+.block:hover {
+  background: var(--blanco);
+  color: var(--caucho);
+}
+
+.block.outline {
+  background: transparent;
+  color: var(--caucho);
+}
+
+.block.outline:hover {
+  background: var(--caucho);
+  color: var(--blanco);
+}
+
+.block.big {
+  padding: 1rem 1.3rem 1.1rem;
+}
+
+.block.big strong {
+  font-family: var(--titulo);
+  font-stretch: 112%;
+  font-weight: 740;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.block.big span {
+  font-weight: 480;
+  font-size: 1.02rem;
+}
+
+.plain {
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.18em;
+}
+
+.plain:hover {
+  text-decoration-thickness: 0.2em;
+}
+
+.notice {
+  display: grid;
+  gap: 1.4rem;
+  align-content: start;
+  padding: var(--salto) var(--borde);
+  min-height: 70vh;
+}
+
+.notice h1 {
+  font-size: clamp(2.2rem, 6vw, 4.6rem);
+}
+
+.calendars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.8rem;
+  max-width: none;
+  font-weight: 620;
+}
+
+.calendars a {
+  padding: 0.4rem 0;
+}
+
+/* Gráficos: una sola forma de rotular para los tres que hay. */
+.plot {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.plot svg {
+  max-width: none;
+}
+
+.plot .grid {
+  stroke: var(--caucho);
+  stroke-opacity: 0.16;
+}
+
+.plot .tick {
+  fill: var(--suave);
+  font-size: 14px;
+}
+
+.plot .label {
+  fill: var(--caucho);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.plot .cross {
+  stroke: var(--caucho);
+  stroke-opacity: 0.55;
+}
+
+.tip {
+  position: absolute;
+  top: 0.4rem;
+  left: calc(var(--x) + 0.9rem);
+  display: grid;
+  gap: 0.1rem;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.6rem 0.9rem 0.7rem;
+  background: var(--caucho);
+  color: var(--blanco);
+  font-size: 0.98rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.tip.left {
+  left: auto;
+  right: calc(100% - var(--x) + 0.9rem);
+}
+
+.tip strong::first-letter {
+  text-transform: uppercase;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-weight: 620;
+}
+
+@media print {
+  body,
+  .page {
+    background: none;
+  }
+  .top,
+  .bottom,
+  .skip {
+    border: 0;
+    display: none;
+  }
+}

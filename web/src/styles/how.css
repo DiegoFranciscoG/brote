@@ -1,0 +1,200 @@
+.how > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  justify-items: start;
+  padding: clamp(2.4rem, 5vw, 4.5rem) var(--borde);
+}
+
+.how .intro h1 {
+  font-size: clamp(2.3rem, 6.6vw, 6.4rem);
+  max-width: 17ch;
+}
+
+.how .proof,
+.how .late {
+  background: var(--blanco);
+}
+
+.how .exam {
+  background: var(--agua);
+}
+
+.how .take {
+  background: var(--naranja);
+}
+
+.how .history-chart > .plot {
+  width: 100%;
+}
+
+.mass {
+  fill: var(--caucho);
+}
+
+.gains {
+  width: 100%;
+  max-width: 58rem;
+  margin: 0.8rem 0;
+}
+
+.gains caption {
+  padding-bottom: 0.7rem;
+  font-weight: 640;
+  text-align: left;
+}
+
+.gains th,
+.gains td {
+  height: 2.9rem;
+  padding: 0;
+}
+
+.gains th {
+  width: 9.4rem;
+}
+
+.gains .n {
+  width: 5.2rem;
+  font-weight: 640;
+}
+
+.gains .track {
+  position: relative;
+  display: block;
+  height: 1.5rem;
+  border-left: 3px solid var(--caucho);
+}
+
+.gains .span {
+  position: absolute;
+  top: 0.55rem;
+  height: 0.4rem;
+  background: var(--caucho);
+  opacity: 0.45;
+}
+
+.gains .dot {
+  position: absolute;
+  top: 0.25rem;
+  width: 0.5rem;
+  height: 1rem;
+  margin-left: -0.25rem;
+  background: var(--caucho);
+}
+
+.how .exam h3 {
+  margin-top: 1.6rem;
+}
+
+.by-province {
+  display: grid;
+  width: 100%;
+  max-width: 78rem;
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.by-province li {
+  display: grid;
+  grid-template-columns: 10.4rem 4.6rem minmax(0, 1fr);
+  align-items: center;
+  height: 2.1rem;
+}
+
+.by-province .n {
+  font-weight: 640;
+}
+
+.by-province .track {
+  position: relative;
+  display: block;
+  height: 2.1rem;
+}
+
+.by-province .fill {
+  position: absolute;
+  top: 0.55rem;
+  height: 1rem;
+  background: var(--caucho);
+}
+
+.by-province .out .fill {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--caucho);
+}
+
+.by-province .zero {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 100%;
+  margin-left: -1.5px;
+  background: var(--caucho);
+}
+
+.take pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 1.1rem 1.4rem;
+  overflow-x: auto;
+  background: var(--caucho);
+  color: var(--blanco);
+  font:
+    0.98rem / 1.55 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+}
+
+.trace {
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.trace .stroke {
+  fill: none;
+  stroke: var(--caucho);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.trace .knot {
+  fill: var(--naranja);
+  stroke: var(--caucho);
+  stroke-width: 2;
+}
+
+.trace text {
+  paint-order: stroke;
+  stroke: var(--zinc);
+  stroke-width: 6px;
+  fill: var(--caucho);
+  font-size: 15px;
+  font-weight: 640;
+}
+
+.trace figcaption {
+  margin-top: 0.6rem;
+}
+
+@media (min-width: 1000px) {
+  .by-province {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--filas), auto);
+    grid-auto-flow: column;
+    column-gap: 5rem;
+  }
+  .how .proof,
+  .how .late,
+  .how .take {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 5rem;
+  }
+  .how .proof h2,
+  .how .late h2,
+  .how .take h2 {
+    grid-row: span 6;
+  }
+}
