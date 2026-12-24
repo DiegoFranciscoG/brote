@@ -53,35 +53,39 @@ function runs(cases)
     return found
 end
 
-function chart(s::Sheet, top, title, curves; order = sort(collect(keys(curves))), legend = true)
+"""
+`only_with_cases` deja en el eje solo las semanas en que algún año tuvo casos, a la misma distancia unas
+de otras. Así sale Galápagos: en la gaceta 48 de 2026 su eje pasa de 48 a 50.
+"""
+function chart(s::Sheet, top, title, curves; order = sort(collect(keys(curves))), legend = true, only_with_cases = false)
     left, right, bottom = 60.0, 780.0, top + 190
+    weeks = filter(w -> !only_with_cases || any(c -> w <= length(c) && c[w] > 0, values(curves)), 1:53)
     box(s, 40, top, 760, 14, (0.85, 0.9, 0.95))
     text(s, 300, top + 10, title)
-    x(week) = left + (right - left) * (week - 1) / 52
+    x(slot) = left + (right - left) * (slot - 1) / (length(weeks) - 1)
     highest = maximum(maximum, values(curves))
     y(cases) = bottom - 150 * cases / highest
     for year in order
         color = COLORS[year]
-        for run in runs(curves[year])
-            points = [(x(w), y(curves[year][w])) for w in run]
+        cases = [w <= length(curves[year]) ? curves[year][w] : 0 for w in weeks]
+        for run in runs(cases)
+            points = [(x(slot), y(cases[slot])) for slot in run]
             if length(run) == 1
                 dot(s, points[1]..., color)
                 continue
             end
             # El vértice del medio de tres puntos en línea se borra, como hace el programa original.
             kept = [k for k in eachindex(points) if k in (1, length(points)) ||
-                    2curves[year][run[k]] != curves[year][run[k-1]] + curves[year][run[k+1]]]
+                    2cases[run[k]] != cases[run[k-1]] + cases[run[k+1]]]
             polyline(s, points[kept], color)
         end
     end
     polyline(s, [(left, bottom), (right, bottom)], (0.5, 0.5, 0.5); width = 0.5)
-    for w in 1:53
-        polyline(s, [(x(w), bottom), (x(w), bottom + 3)], (0.5, 0.5, 0.5); width = 0.5)
-        centered(s, x(w), bottom + 9, string(w))
-    end
-    current = maximum(keys(curves))
-    for (w, cases) in enumerate(curves[current])
-        cases > 0 && centered(s, x(w), y(cases) - 6, string(cases); size = 4)
+    current = curves[maximum(keys(curves))]
+    for (slot, week) in enumerate(weeks)
+        polyline(s, [(x(slot), bottom), (x(slot), bottom + 3)], (0.5, 0.5, 0.5); width = 0.5)
+        centered(s, x(slot), bottom + 9, string(week))
+        week <= length(current) && current[week] > 0 && centered(s, x(slot), y(current[week]) - 6, string(current[week]); size = 4)
     end
     legend || return
     for (k, year) in enumerate(sort(collect(keys(curves))))
@@ -106,15 +110,17 @@ end
 
 """
 Escribe el PDF y devuelve los casos que tiene adentro. `week` acorta el año en curso, `tamper` cambia un
-número de la tabla para que la gaceta deje de cuadrar y `current_first` dibuja primero el año en curso.
+número de la tabla para que la gaceta deje de cuadrar, `current_first` dibuja primero el año en curso y
+`empty_weeks` son semanas en que Santo Domingo no tuvo casos ningún año, que su eje se salta.
 """
-function write_pdf(path; seed = 1, week = 49, tamper = 0, current_first = false)
+function write_pdf(path; seed = 1, week = 49, tamper = 0, current_first = false, empty_weeks = Int[])
     rng = Xoshiro(seed)
     drawn = Dict("13" => curves(rng; scale = 40), "09" => curves(rng; scale = 25), "23" => curves(rng; scale = 6))
     foreach(c -> resize!(c[2026], week), values(drawn))
     # El país siempre tiene casos en la última semana; Santo Domingo termina el año sin ninguno.
     drawn["13"][2026][end] = 9
     drawn["23"][2026][end-2:end] .= 0
+    foreach(c -> c[empty_weeks] .= 0, values(drawn["23"]))
     others = Dict(i => (i in (9, 13, 23) ? 0 : i % 4) for i in 1:24)
     # Lo de las provincias sin gráfica entra en la curva del país, en la primera semana.
     national = Dict(year => reduce(.+, (c[year] for c in values(drawn))) for year in keys(LENGTHS))
@@ -154,7 +160,8 @@ function write_pdf(path; seed = 1, week = 49, tamper = 0, current_first = false)
     chart(second_page, 60, "Histórico de casos de dengue Ecuador 2021 - 2026", national; order = years)
     chart(second_page, 320, "Casos de dengue en Manabí, Ecuador 2021 - 2026", drawn["13"]; order = years)
     chart(second_page, 580, "Casos de dengue en Guayas, Ecuador 2021 - 2026", drawn["09"]; order = years)
-    chart(second_page, 840, "Casos de dengue en Santo Domingo, Ecuador 2021 - 2026", drawn["23"]; order = years, legend = false)
+    chart(second_page, 840, "Casos de dengue en Santo Domingo, Ecuador 2021 - 2026", drawn["23"]; order = years, legend = false,
+        only_with_cases = !isempty(empty_weeks))
     save(path, [first_page, second_page])
     return (; drawn, national, totals = [total(i) for i in 1:24])
 end

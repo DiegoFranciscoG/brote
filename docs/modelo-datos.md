@@ -100,7 +100,7 @@ erDiagram
 ## De un trazo a un número
 
 1. **Dibujo.** Poppler convierte la página del PDF en trazos con coordenadas. Los textos salen aparte, con su posición.
-2. **Gráfica.** Cada una se reconoce por su título. Las marcas de los ejes dan la escala: cuántos puntos del papel son una semana y cuántos son un caso.
+2. **Gráfica.** Cada una se reconoce por su título. Las marcas de los ejes dan la escala: cuántos puntos del papel son una semana y cuántos son un caso. La semana se lee de la etiqueta de cada marca, porque el eje se salta las que no tuvieron casos en ningún año: en la gaceta 48 de 2026, el de Galápagos pasa de la 48 a la 50.
 3. **Año.** El color de la línea dice el año. Cuando dos años comparten color, los separa el orden en que se dibujaron.
 4. **Número.** La altura de cada vértice, dividida para la escala, da los casos. Tiene que caer casi exacta en un entero. Los vértices que el PDF ahorra, porque la línea sigue recta, se completan.
 5. **Cuentas.** 39 en la gaceta 49: cada curva contra la tabla de su provincia, la del país contra su total de cada año, y lo que sobra contra las provincias sin gráfica. Si una falla, no se guarda nada.

@@ -113,32 +113,56 @@ function read_legend(marks, words)
     return legend
 end
 
-"Relación entre la posición horizontal y la semana, y la altura a la que está escrito el eje."
+"""
+Eje de las semanas: marcas a la misma distancia, desde la posición `start`, y la semana de cada una. No
+siempre van de una en una: la que no tuvo casos en ningún año no se dibuja, y del 48 se pasa al 50.
+"""
 struct WeekAxis
-    slope::Float64
-    intercept::Float64
+    start::Float64
+    width::Float64
+    weeks::Vector{Int}
+    "Altura a la que está escrito."
     y::Float64
 end
-week_of(axis::WeekAxis, x) = axis.slope * x + axis.intercept
-x_of(axis::WeekAxis, week) = (week - axis.intercept) / axis.slope
+slot_of(axis::WeekAxis, x) = (x - axis.start) / axis.width + 1
+x_of(axis::WeekAxis, week) = axis.start + (findfirst(==(week), axis.weeks) - 1) * axis.width
 
 """
-Recta que lleva de la posición horizontal a la semana, sacada de los números del eje. El eje es el
-primer renglón de números crecientes, repartidos a la misma distancia, que cruza toda la gráfica.
+Eje sacado de los números que lo rotulan: el primer renglón de números crecientes, repartidos a la
+misma distancia, que cruza toda la gráfica.
 """
 function read_week_axis(words, title)
-    for line in text_lines(filter(integer_word, words); tolerance = 3.5)
+    # Primero con saltos cortos, para no tomar por semana un número de casos escrito a la misma altura.
+    for longest in (3, 53), line in text_lines(filter(integer_word, words); tolerance = 3.5)
         axis = Word[]
         for w in line
-            (isempty(axis) || 0 < number(w) - number(last(axis)) <= 3) && push!(axis, w)
+            (isempty(axis) || 0 < number(w) - number(last(axis)) <= longest) && push!(axis, w)
         end
         length(axis) >= 15 && number(first(axis)) <= 2 && number(last(axis)) in 48:53 || continue
-        xs, weeks = [center(w).x for w in axis], Float64.(number.(axis))
-        slope, intercept = fit_line(xs, weeks)
-        maximum(abs.(slope .* xs .+ intercept .- weeks)) < 0.4 || continue
-        return WeekAxis(slope, intercept, center(first(axis)).y)
+        xs, numbers = [center(w).x for w in axis], number.(axis)
+        # Casi todas las semanas están, así que la distancia típica por semana es la de una marca a otra.
+        typical = sort(diff(xs) ./ diff(numbers))[cld(end, 2)]
+        slots = cumsum([1; round.(Int, diff(xs) ./ typical)])
+        width, origin = fit_line(slots, xs)
+        maximum(abs.(origin .+ width .* slots .- xs)) < 0.4width || continue
+        all(diff(slots) .<= diff(numbers)) || continue
+        weeks = label_slots(slots, numbers, title)
+        before = first(numbers) - 1
+        return WeekAxis(origin + width * (1 - before), width, [1:before; weeks; last(weeks)+1:53], center(first(axis)).y)
     end
     throw(ChartError(title, "no encontré el eje de las semanas"))
+end
+
+"Semana de cada marca, entre la primera etiqueta y la última."
+function label_slots(slots, numbers, title)
+    weeks = [first(numbers)]
+    for i in 2:length(slots)
+        marks, passed = slots[i] - slots[i-1], numbers[i] - numbers[i-1]
+        marks == passed || marks == 1 ||
+            throw(ChartError(title, "el eje se salta una semana entre la $(numbers[i-1]) y la $(numbers[i]) y no dice cuál"))
+        append!(weeks, marks == passed ? (numbers[i-1]+1:numbers[i]) : numbers[i])
+    end
+    return weeks
 end
 
 function fit_line(x, y)
@@ -195,23 +219,23 @@ function week_heights(marks, axis::WeekAxis, title)
         end
         heights[week] = y
     end
-    function week_at(x)
-        exact = week_of(axis, x)
-        week = round(Int, exact)
-        abs(exact - week) < 0.35 && 1 <= week <= 53 ||
-            throw(ChartError(title, "hay un punto que no cae en ninguna semana ($(round(exact; digits = 2)))"))
-        return week
+    function slot_at(x)
+        exact = slot_of(axis, x)
+        slot = round(Int, exact)
+        abs(exact - slot) < 0.35 && 1 <= slot <= length(axis.weeks) ||
+            throw(ChartError(title, "hay un punto que no cae en ninguna semana (marca $(round(exact; digits = 2)))"))
+        return slot
     end
     for m in marks
         if m isa Shape
-            place(week_at(center(m).x), center(m).y)
+            place(axis.weeks[slot_at(center(m).x)], center(m).y)
             continue
         end
         for (a, b) in zip(m.points, Iterators.drop(m.points, 1))
-            from, to = week_at(a.x), week_at(b.x)
-            for week in from:to
-                share = from == to ? 0.0 : (week - from) / (to - from)
-                place(week, a.y + share * (b.y - a.y))
+            from, to = slot_at(a.x), slot_at(b.x)
+            for slot in from:to
+                share = from == to ? 0.0 : (slot - from) / (to - from)
+                place(axis.weeks[slot], a.y + share * (b.y - a.y))
             end
         end
     end
