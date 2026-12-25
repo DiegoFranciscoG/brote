@@ -63,18 +63,41 @@ function read_totals(pages)
     for page in pages, header in text_lines(page.words)
         plain(first(header).text) == "PROVINCIA" || continue
         columns = [w for w in header if plain(w.text) in ("DCSA", "DG", "DSSA", "TOTAL")]
-        length(columns) == 14 || continue
+        counts = case_columns([plain(w.text) for w in columns])
+        counts === nothing && continue
         totals = ProvinceTotal[]
         for (code, y) in table_rows(page, header)
-            cell(k) = column_text(page, columns[k], y)
-            count_at(k) = (t = cell(k); t === nothing ? 0 : whole(t))
-            rate, cases = cell(13), cell(14)
+            cell(column) = column_text(page, column, y)
+            added(kind) = sum(whole(something(cell(columns[k]), "0")) for k in get(counts, kind, Int[]); init = 0)
+            rate, cases = cell(columns[end-1]), cell(columns[end])
             (rate === nothing || cases === nothing) && continue
-            push!(totals, ProvinceTotal(code, whole(cases), count_at(4) + count_at(10), count_at(5) + count_at(11), decimal(rate)))
+            push!(totals, ProvinceTotal(code, whole(cases), added("DCSA"), added("DG"), decimal(rate)))
         end
         length(totals) == length(PROVINCES) && return sort!(totals; by = t -> t.code)
     end
     throw(BulletinError("no encontré la tabla con las 24 provincias"))
+end
+
+"""
+Dónde están los casos de cada clase, o `nothing` si no es la tabla de casos. Hay dos bloques, lo que va del
+año y la última semana, y cada uno trae las tasas y después los casos. Una clase sin casos no tiene columna:
+la semana que nadie tuvo dengue grave, su bloque no trae DG.
+"""
+function case_columns(names)
+    length(names) >= 4 && names[end-1:end] == ["TOTAL", "TOTAL"] || return nothing
+    kinds = names[1:end-2]
+    found = Dict{String,Vector{Int}}[]
+    for first_size in 1:3, week_size in 0:3
+        2first_size + 2week_size == length(kinds) || continue
+        year, week = kinds[1:first_size], kinds[2first_size+1:2first_size+week_size]
+        # Los nombres van siempre en este orden, que es también el alfabético. Sin DSSA es la tabla de muertes.
+        kinds == [year; year; week; week] && "DSSA" in year && allunique(year) && allunique(week) &&
+            issorted(year) && issorted(week) || continue
+        at = Dict(name => [first_size + k] for (k, name) in enumerate(year))
+        foreach(((k, name),) -> push!(get!(at, name, Int[]), 2first_size + week_size + k), enumerate(week))
+        push!(found, at)
+    end
+    return length(found) == 1 ? only(found) : nothing
 end
 
 "Código de cada provincia escrita bajo el encabezado, con la altura de su renglón."
@@ -136,23 +159,24 @@ function pad(chart::Chart, week::EpiWeek)
     return chart
 end
 
-"Lee una gaceta. No comprueba nada: para eso está [`verify`](@ref)."
-function read_bulletin(path::AbstractString)
+"""
+Lee una gaceta. No comprueba nada: para eso está [`verify`](@ref). `known(código, año, semana)` son los casos
+que ya se sabían, para los ejes que no dicen qué semana se saltan.
+"""
+function read_bulletin(path::AbstractString; known = (_, _, _) -> nothing)
     pages = read_pages(path)
     week, cutoff = read_heading(pages)
     totals = read_totals(pages)
     yearly = read_yearly(pages)
-    charts, failures = read_charts(pages)
+    charts, failures = read_charts(pages; known)
     national = nothing
     provinces = Dict{String,Chart}()
     for chart in charts
-        m = match(r"Casos de dengue en (.*?)\s*,", chart.title)
-        if m === nothing
+        code = chart_code(chart.title)
+        if code == COUNTRY
             national === nothing && (national = chart)
         else
-            found = find_province(m[1])
-            found === nothing && throw(BulletinError("no conozco la provincia «$(m[1])»"))
-            provinces[found.code] = pad(chart, week)
+            provinces[code] = pad(chart, week)
         end
     end
     isempty(failures) || throw(BulletinError(join(("$(f.title): $(f.reason)" for f in failures), "; ")))

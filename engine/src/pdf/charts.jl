@@ -114,31 +114,43 @@ function read_legend(marks, words)
 end
 
 """
+Marcas del eje cuya semana no se sabe con solo mirarlo. Con una etiqueta cada dos marcas, entre la 46 y
+la 49 hay una sola marca, que puede ser la 47 o la 48. `options` son todas las posibilidades.
+"""
+struct Gap
+    slots::UnitRange{Int}
+    options::Vector{Vector{Int}}
+end
+
+"""
 Eje de las semanas: marcas a la misma distancia, desde la posición `start`, y la semana de cada una. No
 siempre van de una en una: la que no tuvo casos en ningún año no se dibuja, y del 48 se pasa al 50.
 """
 struct WeekAxis
     start::Float64
     width::Float64
+    "Semana de cada marca. Vale 0 en las que están en `gaps`."
     weeks::Vector{Int}
+    gaps::Vector{Gap}
     "Altura a la que está escrito."
     y::Float64
 end
+WeekAxis(start, width, weeks, y) = WeekAxis(start, width, weeks, Gap[], y)
 slot_of(axis::WeekAxis, x) = (x - axis.start) / axis.width + 1
-x_of(axis::WeekAxis, week) = axis.start + (findfirst(==(week), axis.weeks) - 1) * axis.width
+x_of(axis::WeekAxis, slot) = axis.start + (slot - 1) * axis.width
 
 """
-Eje sacado de los números que lo rotulan: el primer renglón de números crecientes, repartidos a la
-misma distancia, que cruza toda la gráfica.
+Eje sacado de los números que lo rotulan: el primer renglón de números crecientes, repartidos a la misma
+distancia, que cruza toda la gráfica. Las rayitas dicen cuántas marcas hay antes y después.
 """
-function read_week_axis(words, title)
+function read_week_axis(words, marks, title)
     # Primero con saltos cortos, para no tomar por semana un número de casos escrito a la misma altura.
     for longest in (3, 53), line in text_lines(filter(integer_word, words); tolerance = 3.5)
         axis = Word[]
         for w in line
             (isempty(axis) || 0 < number(w) - number(last(axis)) <= longest) && push!(axis, w)
         end
-        length(axis) >= 15 && number(first(axis)) <= 2 && number(last(axis)) in 48:53 || continue
+        length(axis) >= 15 && number(first(axis)) <= 6 && number(last(axis)) in 45:53 || continue
         xs, numbers = [center(w).x for w in axis], number.(axis)
         # Casi todas las semanas están, así que la distancia típica por semana es la de una marca a otra.
         typical = sort(diff(xs) ./ diff(numbers))[cld(end, 2)]
@@ -146,21 +158,68 @@ function read_week_axis(words, title)
         width, origin = fit_line(slots, xs)
         maximum(abs.(origin .+ width .* slots .- xs)) < 0.4width || continue
         all(diff(slots) .<= diff(numbers)) || continue
-        weeks = label_slots(slots, numbers, title)
-        before = first(numbers) - 1
-        return WeekAxis(origin + width * (1 - before), width, [1:before; weeks; last(weeks)+1:53], center(first(axis)).y)
+        y = center(first(axis)).y
+        ticks = sort!([first(m.points).x for m in axis_ticks(marks, y)])
+        return number_slots(slots, numbers, (ticks .- origin) ./ width, x -> origin + width * x, width, y)
     end
     throw(ChartError(title, "no encontré el eje de las semanas"))
 end
 
-"Semana de cada marca, entre la primera etiqueta y la última."
-function label_slots(slots, numbers, title)
-    weeks = [first(numbers)]
+"""
+Semana de cada marca. Entre dos etiquetas, si hay tantas marcas como semanas, van seguidas; si hay menos,
+faltan semanas y se guardan las posibilidades. `ticks` son las rayitas, contadas en marcas.
+"""
+function number_slots(slots, numbers, ticks, x_at, width, y)
+    weeks, gaps = Int[], Gap[]
+    function between!(count, candidates)
+        count = min(count, length(candidates))
+        if count == length(candidates)
+            append!(weeks, candidates)
+        elseif count > 0
+            push!(gaps, Gap(length(weeks)+1:length(weeks)+count, choices(collect(candidates), count)))
+            append!(weeks, zeros(Int, count))
+        end
+    end
+    # Una rayita puede estar en el centro de la marca o en su borde, media marca más allá.
+    before = isempty(ticks) ? first(numbers) - 1 : 1 - min(1, ceil(Int, first(ticks) - 0.3))
+    after = isempty(ticks) ? 53 - last(numbers) : max(0, floor(Int, last(ticks) + 0.3) - last(slots))
+    between!(before, 1:first(numbers)-1)
+    skipped = length(weeks)
+    push!(weeks, first(numbers))
     for i in 2:length(slots)
-        marks, passed = slots[i] - slots[i-1], numbers[i] - numbers[i-1]
-        marks == passed || marks == 1 ||
-            throw(ChartError(title, "el eje se salta una semana entre la $(numbers[i-1]) y la $(numbers[i]) y no dice cuál"))
-        append!(weeks, marks == passed ? (numbers[i-1]+1:numbers[i]) : numbers[i])
+        between!(slots[i] - slots[i-1] - 1, numbers[i-1]+1:numbers[i]-1)
+        push!(weeks, numbers[i])
+    end
+    between!(after, last(numbers)+1:53)
+    return WeekAxis(x_at(1 - skipped), width, weeks, gaps, y)
+end
+
+"Todas las maneras de escoger `count` elementos sin cambiarles el orden."
+function choices(items, count)
+    count == 0 && return [Int[]]
+    return [[items[i]; rest] for i in 1:length(items)-count+1 for rest in choices(items[i+1:end], count - 1)]
+end
+
+"""
+Semanas del eje con los huecos resueltos. Para cada hueco se prueban las posibilidades y gana la que más
+se parece a lo que ya se sabía de los años anteriores: `known(año, semana)`. Si empatan, no se adivina.
+"""
+function settle(axis::WeekAxis, cases, known, title)
+    weeks = copy(axis.weeks)
+    for gap in axis.gaps
+        seen = Dict(year => [get(by_slot, slot, 0) for slot in gap.slots] for (year, by_slot) in cases)
+        if all(iszero, Iterators.flatten(values(seen)))
+            weeks[gap.slots] = first(gap.options)
+            continue
+        end
+        candidates = sort!(unique(Iterators.flatten(gap.options)))
+        distance(option) = sum(abs(something(known(year, week), 0) - (week in option ? found[findfirst(==(week), option)] : 0))
+                               for (year, found) in seen for week in candidates if known(year, week) !== nothing; init = 0)
+        distances = distance.(gap.options)
+        best = argmin(distances)
+        count(==(distances[best]), distances) == 1 ||
+            throw(ChartError(title, "el eje se salta semanas entre la $(first(candidates) - 1) y la $(last(candidates) + 1) y no dice cuáles"))
+        weeks[gap.slots] = gap.options[best]
     end
     return weeks
 end
@@ -207,17 +266,17 @@ function split_by_year(marks, legend, years)
 end
 
 """
-Altura de cada semana de un año: vértices de los trazos y centros de los puntos sueltos. Quien generó
-el PDF borra el vértice del medio cuando tres semanas quedan en línea recta; esa semana está en la
-recta, no en cero.
+Altura de un año en cada marca del eje: vértices de los trazos y centros de los puntos sueltos. Quien
+generó el PDF borra el vértice del medio cuando tres semanas quedan en línea recta; esa semana está en
+la recta, no en cero.
 """
-function week_heights(marks, axis::WeekAxis, title)
+function slot_heights(marks, axis::WeekAxis, title)
     heights = Dict{Int,Float64}()
-    function place(week, y)
-        if haskey(heights, week) && abs(heights[week] - y) > 0.6
-            throw(ChartError(title, "la semana $week tiene dos alturas"))
+    function place(slot, y)
+        if haskey(heights, slot) && abs(heights[slot] - y) > 0.6
+            throw(ChartError(title, "la marca $slot del eje tiene dos alturas"))
         end
-        heights[week] = y
+        heights[slot] = y
     end
     function slot_at(x)
         exact = slot_of(axis, x)
@@ -228,14 +287,14 @@ function week_heights(marks, axis::WeekAxis, title)
     end
     for m in marks
         if m isa Shape
-            place(axis.weeks[slot_at(center(m).x)], center(m).y)
+            place(slot_at(center(m).x), center(m).y)
             continue
         end
         for (a, b) in zip(m.points, Iterators.drop(m.points, 1))
             from, to = slot_at(a.x), slot_at(b.x)
             for slot in from:to
                 share = from == to ? 0.0 : (slot - from) / (to - from)
-                place(axis.weeks[slot], a.y + share * (b.y - a.y))
+                place(slot, a.y + share * (b.y - a.y))
             end
         end
     end
@@ -281,7 +340,24 @@ function read_scale(points, labels, heights, zero_lines, title)
         consider(slope, a.value - slope * a.y)
     end
     best.matched == 0 && throw(ChartError(title, "ninguna escala explica las etiquetas"))
-    return (y -> best.slope * y + best.intercept), best.matched
+    slope, intercept = sharpen(best.slope, best.intercept, heights, 2maximum(number, labels))
+    return (y -> slope * y + intercept), best.matched
+end
+
+"""
+Afina la escala. Las etiquetas son del año en curso, que puede tener 15 casos en una gráfica que llega a
+147: un error de nada en las etiquetas crece diez veces arriba. Se ajusta con todos los puntos, que valen
+números enteros, de los más bajos a los más altos.
+"""
+function sharpen(slope, intercept, heights, limit)
+    highest = slope * minimum(heights) + intercept
+    while true
+        near = filter(y -> slope * y + intercept <= limit, heights)
+        cases = round.(slope .* near .+ intercept)
+        length(unique(cases)) >= 2 && ((slope, intercept) = fit_line(near, cases))
+        limit >= highest && return slope, intercept
+        limit *= 2
+    end
 end
 
 marks_in(page::Page, region::Region) =
@@ -290,9 +366,10 @@ words_in(page::Page, region::Region) = filter(w -> inside(center(w), region), pa
 
 """
 Lee una gráfica completa. `shared_legend` es la leyenda de las demás gráficas del documento: la usan
-las que se imprimieron sin una propia, como Santo Domingo y Galápagos.
+las que se imprimieron sin una propia, como Santo Domingo y Galápagos. `known(año, semana)` son los casos
+que ya se sabían, o `nothing`.
 """
-function read_chart(page::Page, title::AbstractString, region::Region; shared_legend = Dict{Int,Color}())
+function read_chart(page::Page, title::AbstractString, region::Region; shared_legend = Dict{Int,Color}(), known = (_, _) -> nothing)
     range = match(r"(20\d{2}).*?(20\d{2})", title)
     marks = marks_in(page, region)
     words = words_in(page, region)
@@ -302,34 +379,32 @@ function read_chart(page::Page, title::AbstractString, region::Region; shared_le
     current = maximum(keys(legend))
     years = (range === nothing ? minimum(keys(legend)) : parse(Int, range[1])):current
 
-    axis = read_week_axis(words, title)
+    axis = read_week_axis(words, marks, title)
     curves = filter(marks) do m
         m isa Stroke ? m.width > 1.5 && !m.dashed && m.color in values(legend) && first(m.points).y < axis.y :
         m.curved && 3 < m.x1 - m.x0 < 6 && m.color in values(legend) && center(m).y < axis.y
     end
     by_year = split_by_year(curves, legend, years)
     haskey(by_year, current) || throw(ChartError(title, "no encontré la curva de $current"))
-    heights = Dict(year => week_heights(ms, axis, title) for (year, ms) in by_year)
+    heights = Dict(year => slot_heights(ms, axis, title) for (year, ms) in by_year)
 
     zero_lines = [first(m.points).y for m in marks if m isa Stroke && m.dashed && first(m.points).y < axis.y &&
                   abs(first(m.points).x - last(m.points).x) > 100]
     push!(zero_lines, axis_top(marks, axis.y))
     labels = filter(w -> integer_word(w) && center(w).y < axis.y - 4 && !in(number(w), years), words)
-    points = [Point(x_of(axis, week), y) for (week, y) in heights[current]]
-    every_height = [y for weeks in values(heights) for y in values(weeks)]
+    points = [Point(x_of(axis, slot), y) for (slot, y) in heights[current]]
+    every_height = [y for by_slot in values(heights) for y in values(by_slot)]
     value_of, matched = read_scale(points, labels, every_height, zero_lines, title)
 
-    residual = 0.0
+    residual = maximum(y -> abs(value_of(y) - round(value_of(y))), every_height)
+    by_slot = Dict(year => Dict(slot => round(Int, value_of(y)) for (slot, y) in found) for (year, found) in heights)
+    weeks = settle(axis, by_slot, known, title)
     result = Dict{Int,YearCurve}()
-    for (year, weeks) in heights
-        latest = maximum(keys(weeks))
+    for (year, found) in by_slot
+        latest = weeks[maximum(keys(found))]
         # El Ministerio anota en la semana 53 los primeros días de un año que empezó a media semana.
         cases = zeros(Int, year == current ? latest : max(latest, weeks_in_year(year)))
-        for (week, y) in weeks
-            exact = value_of(y)
-            residual = max(residual, abs(exact - round(exact)))
-            cases[week] = round(Int, exact)
-        end
+        foreach(((slot, n),) -> cases[weeks[slot]] = n, found)
         result[year] = cases
     end
     # Un año sin ningún punto es un año sin casos: la gaceta no dibuja los ceros.
@@ -339,12 +414,15 @@ function read_chart(page::Page, title::AbstractString, region::Region; shared_le
     return Chart(title, result, residual, matched, length(labels))
 end
 
-"Borde de abajo del recuadro, donde nacen las marcas del eje."
+"Rayitas verticales que hay justo encima de los números del eje."
+axis_ticks(marks, axis_y) =
+    [m for m in marks if m isa Stroke && m.width < 1.5 && length(m.points) == 2 &&
+                         abs(m.points[1].x - m.points[2].x) < 0.01 && 0 < axis_y - m.points[1].y < 20]
+
+"Borde de abajo del recuadro, donde nacen las rayitas del eje."
 function axis_top(marks, axis_y)
-    ticks = [minimum(p.y for p in m.points) for m in marks if
-             m isa Stroke && m.width < 1.5 && length(m.points) == 2 && abs(m.points[1].x - m.points[2].x) < 0.01 &&
-             0 < axis_y - m.points[1].y < 20]
-    return isempty(ticks) ? axis_y - 6 : maximum(ticks)
+    ticks = axis_ticks(marks, axis_y)
+    return isempty(ticks) ? axis_y - 6 : maximum(m -> minimum(p.y for p in m.points), ticks)
 end
 
 struct ChartFailure
@@ -352,8 +430,20 @@ struct ChartFailure
     reason::String
 end
 
-"Todas las gráficas de dengue de un documento, y las que no se dejaron leer con su motivo."
-function read_charts(pages)
+"Código de la provincia de una gráfica, según su título. Sin provincia, es la del país."
+function chart_code(title)
+    m = match(r"Casos de dengue en (.*?)\s*,", title)
+    m === nothing && return COUNTRY
+    found = find_province(m[1])
+    found === nothing && throw(ChartError(title, "no conozco la provincia «$(m[1])»"))
+    return found.code
+end
+
+"""
+Todas las gráficas de dengue de un documento, y las que no se dejaron leer con su motivo.
+`known(código, año, semana)` son los casos que ya se sabían, o `nothing`.
+"""
+function read_charts(pages; known = (_, _, _) -> nothing)
     found = [(page, title, region) for page in pages for (title, region) in chart_regions(page)]
     shared = Dict{Int,Color}()
     for (page, _, region) in found
@@ -364,7 +454,8 @@ function read_charts(pages)
     charts, failures = Chart[], ChartFailure[]
     for (page, title, region) in found
         try
-            push!(charts, read_chart(page, title, region; shared_legend = shared))
+            code = chart_code(title)
+            push!(charts, read_chart(page, title, region; shared_legend = shared, known = (year, week) -> known(code, year, week)))
         catch e
             e isa ChartError || rethrow()
             push!(failures, ChartFailure(title, e.message))

@@ -156,7 +156,7 @@ function record_file!(connection, bytes; url, expected = nothing)
     bulletin = mktempdir() do dir
         file = joinpath(dir, "gaceta.pdf")
         write(file, bytes)
-        read_bulletin(file)
+        read_bulletin(file; known = known_cases(connection))
     end
     if expected !== nothing && bulletin.week != expected
         throw(BulletinError("el enlace dice $expected y el PDF es de $(bulletin.week)"))

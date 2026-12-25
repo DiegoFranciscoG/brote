@@ -40,17 +40,72 @@ end
 end
 
 @testset "el eje dice qué semana es cada marca" begin
-    axis(weeks, slots = eachindex(weeks)) =
-        Brote.read_week_axis([Word(string(w), 8.0s, 100.0, 8.0s + 4, 105.0) for (w, s) in zip(weeks, slots)], "prueba")
+    # `ticks` son las rayitas: una en el centro de cada marca y otra en cada borde.
+    axis(weeks, slots = eachindex(weeks); ticks = Float64[]) =
+        Brote.read_week_axis([Word(string(w), 8.0s, 100.0, 8.0s + 4, 105.0) for (w, s) in zip(weeks, slots)],
+            Mark[Stroke((0x80, 0x80, 0x80), 0.75, false, [Point(8.0t + 2, 95), Point(8.0t + 2, 92)]) for t in ticks], "prueba")
     @test axis(1:53).weeks == 1:53
     @test axis([1:48; 50:52]).weeks[48:51] == [48, 50, 51, 52]
     # Con una etiqueta cada dos semanas, las del medio se deducen.
     @test axis(2:2:52, 2:2:52).weeks == 1:53
     # Una etiqueta que no se pudo leer deja su hueco: no es una semana que falte.
     @test axis([1:9; 11:52], [1:9; 11:52]).weeks[10] == 10
-    # Falta la 49 o la 50, y con etiquetas salteadas no se puede saber cuál.
-    @test_throws ChartError axis([2:2:48; 51; 53], 2:2:52)
+    # Sin la 1 ni la 2, el eje empieza en la 3: las rayitas dicen que antes no hay nada.
+    @test axis(3:53, 1:51; ticks = 0.5:51.5).weeks == 3:53
+    # Última etiqueta 52, y una marca más: es la 53. Sin esa marca, el eje termina ahí.
+    @test last(axis(2:2:52, 2:2:52; ticks = 0.5:53.5).weeks) == 53
+    @test last(axis(2:2:52, 2:2:52; ticks = 0.5:52.5).weeks) == 52
+    # Los números más separados que las semanas no son un eje.
     @test_throws ChartError axis([1:9; 11:52], [1:9; 14:55])
+end
+
+@testset "si el eje no dice qué semana falta, lo decide lo que ya se sabía" begin
+    # Entre la 46 y la 49 hay una sola marca, como en Chimborazo en la gaceta 46 de 2026.
+    axis = Brote.number_slots(1:2:49, [2:2:46; 49; 51], -0.5:49.5, x -> 8.0x, 8.0, 100.0)
+    @test only(axis.gaps[1:1]).options == [[47], [48]] && axis.weeks[46:48] == [46, 0, 49]
+    cases = Dict(2024 => Dict(46 => 3, 48 => 2), 2025 => Dict(47 => 1, 48 => 4))
+    past = Dict((2024, 47) => 0, (2024, 48) => 0, (2025, 47) => 0, (2025, 48) => 1)
+    known(year, week) = get(past, (year, week), nothing)
+    @test Brote.settle(axis, cases, known, "prueba")[47] == 48
+    @test_throws ChartError Brote.settle(axis, cases, (_, _) -> nothing, "prueba")
+    # Si ningún punto cae ahí, da lo mismo cuál sea.
+    @test Brote.settle(axis, Dict(2024 => Dict(46 => 3)), (_, _) -> nothing, "prueba")[46] == 46
+end
+
+@testset "un eje con números salteados y semanas que faltan se lee completo" begin
+    file = joinpath(WORK, "salteado.pdf")
+    truth = write_pdf(file; seed = 12, empty_weeks = [21], every = 2)
+    @test_throws Brote.BulletinError Brote.read_bulletin(file)
+    known(code, year, week) = code == "23" && year < 2026 && week <= length(truth.drawn["23"][year]) ? truth.drawn["23"][year][week] : nothing
+    read = Brote.read_bulletin(file; known)
+    for (year, cases) in truth.drawn["23"]
+        seen = read.provinces["23"].years[year]
+        @test seen == cases[1:length(seen)] && !any(>(0), cases[length(seen)+1:end])
+    end
+    @test all(c -> c.ok, Brote.verify(read))
+end
+
+@testset "la tabla se entiende aunque falte una clase de dengue" begin
+    d, g, s, t = "DCSA", "DG", "DSSA", "TOTAL"
+    @test Brote.case_columns([d, g, s, d, g, s, d, g, s, d, g, s, t, t]) == Dict(d => [4, 10], g => [5, 11], s => [6, 12])
+    # Gacetas 44 y 47 de 2026: nadie tuvo dengue grave en la última semana.
+    @test Brote.case_columns([d, g, s, d, g, s, d, s, d, s, t, t]) == Dict(d => [4, 9], g => [5], s => [6, 10])
+    # La primera semana del año no hay semanas anteriores.
+    @test Brote.case_columns([d, s, d, s, t, t]) == Dict(d => [3], s => [4])
+    @test Brote.case_columns([d, g, d, g, t, t]) === nothing
+    @test Brote.case_columns([t, t]) === nothing
+    file = joinpath(WORK, "sin-graves.pdf")
+    truth = write_pdf(file; seed = 3, severe_week = false)
+    read = Brote.read_bulletin(file)
+    @test [x.cases for x in read.totals] == truth.totals
+    @test [x.warning for x in read.totals] == [i % 3 for i in 1:24] && all(x -> x.severe == 0, read.totals)
+end
+
+@testset "la escala no se desvía aunque las etiquetas sean de números chicos" begin
+    exact(cases) = 1265.92 - 0.9011cases
+    heights = exact.([1:15; 40; 92; 147])
+    slope, intercept = Brote.sharpen(-1.1112, 1406.7, heights, 30)
+    @test maximum(abs.(slope .* heights .+ intercept .- [1:15; 40; 92; 147])) < 1e-6
 end
 
 @testset "un número que no cuadra se nota" begin
@@ -72,17 +127,14 @@ end
 end
 
 @testset "una semana en medio de una recta no es una semana sin casos" begin
-    axis = WeekAxis(10.0, 10.0, 1:53, 200.0)
+    axis = WeekAxis(10.0, 10.0, collect(1:53), 200.0)
     line = Mark[Stroke((0x01, 0x02, 0x03), 2.0, false, [Point(10, 100), Point(40, 70)])]
-    heights = Brote.week_heights(line, axis, "prueba")
+    heights = Brote.slot_heights(line, axis, "prueba")
     @test sort(collect(keys(heights))) == [1, 2, 3, 4]
     @test heights[2] ≈ 90
     crossed = [line; Mark[Shape((0x01, 0x02, 0x03), 18.0, 48.0, 22.0, 52.0, true)]]
-    # Si el eje se salta la semana 3, la recta pasa por 1, 2, 4 y 5, y la 3 queda sin casos.
-    jumping = Brote.week_heights(line, WeekAxis(10.0, 10.0, [1, 2, 4, 5], 200.0), "prueba")
-    @test sort(collect(keys(jumping))) == [1, 2, 4, 5] && jumping[4] ≈ 80
-    @test_throws ChartError Brote.week_heights(crossed, axis, "prueba")
-    @test_throws ChartError Brote.week_heights(Mark[Stroke((0x01, 0x02, 0x03), 2.0, false, [Point(14.5, 1), Point(20, 1)])], axis, "prueba")
+    @test_throws ChartError Brote.slot_heights(crossed, axis, "prueba")
+    @test_throws ChartError Brote.slot_heights(Mark[Stroke((0x01, 0x02, 0x03), 2.0, false, [Point(14.5, 1), Point(20, 1)])], axis, "prueba")
 end
 
 @testset "dos años del mismo color se separan por el orden del dibujo" begin

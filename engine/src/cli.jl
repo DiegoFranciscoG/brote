@@ -70,7 +70,7 @@ function main(args; io = stdout, fetch = download_bytes, today = Dates.today())
     elseif command in ("leer", "comprobar") && length(args) >= 2
         checks = try
             if command == "comprobar"
-                verify(read_bulletin(args[2]))
+                verify(read_bulletin(args[2]; known = known_cases(open_store(archive))))
             else
                 connection = open_store(archive)
                 checks = record_file!(connection, read(args[2]); url = option(args, "--url", "archivo local"))

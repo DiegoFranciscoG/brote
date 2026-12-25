@@ -77,6 +77,12 @@ end
 has_bulletin(connection, w::EpiWeek) =
     !isempty(collect(rows(connection, "SELECT 1 FROM bulletin WHERE sha256 IS NOT NULL AND year = ? AND week = ?", (w.year, w.week))))
 
+"Casos guardados de una provincia en una semana, o `nothing` si no hay."
+function known_cases(connection)
+    cases = Dict((r.code, r.year, r.week) => Int(r.cases) for r in rows(connection, "SELECT code, year, week, cases FROM weekly_case"))
+    return (code, year, week) -> get(cases, (code, year, week), nothing)
+end
+
 struct UnverifiedBulletin <: Exception
     week::EpiWeek
     failed::Vector{Check}
