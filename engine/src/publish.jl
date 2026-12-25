@@ -120,6 +120,11 @@ function snapshot(connection; checked_at, problem = nothing)
             SELECT horizon, predictions, score, simple_score AS simpleScore, simple_name AS simpleName, gain,
                    gain_low AS gainLow, gain_high AS gainHigh, inside50, inside90
             FROM exam WHERE made_year = ? AND made_week = ? ORDER BY horizon""", (made.year, made.week))],
+        field = [NamedTuple(row) for row in rows(connection, """
+            SELECT horizon, bulletins, predictions, 1 - score / simple_score AS gain, inside50, inside90
+            FROM field_exam WHERE made_year = ? AND made_week = ? ORDER BY horizon""", (made.year, made.week))],
+        delay = [row.factor for row in rows(connection, """
+            SELECT factor FROM delay WHERE made_year = ? AND made_week = ? ORDER BY weeks_ago""", (made.year, made.week))],
         contrast = NamedTuple(only(collect(rows(connection, """
             SELECT coalesce(sum(compared), 0)::INTEGER AS compared, coalesce(sum(equal), 0)::INTEGER AS equal FROM reading_check""")))),
         late = [NamedTuple(row) for row in rows(connection, "SELECT year, week, said, now FROM late_reports")],

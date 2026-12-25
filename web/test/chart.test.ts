@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { currentForecast, daysOld, recentRate, timeline } from "../src/data/series";
+import { currentForecast, daysOld, hits, recentRate, timeline } from "../src/data/series";
 import type { Brote, Province } from "../src/data/types";
 import { addDays } from "../src/data/weeks";
 import { niceTop } from "../src/home/scale";
@@ -64,6 +64,17 @@ describe("la fila de semanas", () => {
     expect(recentRate(province)).toBeCloseTo(4);
     expect(recentRate({ ...province, now: null })).toBeNull();
     expect(daysOld(bulletin, "2026-12-24")).toBe(12);
+  });
+});
+
+describe("cuánto acierta", () => {
+  it("junta las distancias según cuántas predicciones tiene cada una", () => {
+    const rows = [
+      { predictions: 300, inside50: 0.4, inside90: 0.9 },
+      { predictions: 100, inside50: 0.6, inside90: 0.7 },
+    ];
+    expect(hits(rows)).toEqual([45, 85]);
+    expect(hits([])).toEqual([0, 0]);
   });
 });
 

@@ -60,3 +60,24 @@ end
     @test scalar(connection, "SELECT count(*) FROM revision WHERE bulletin_week = 45 AND year < 2026") == 0
     @test scalar(connection, "SELECT count(*) FROM revision WHERE bulletin_week = 45") > 0
 end
+
+@testset "guarda siempre las últimas semanas de cada gaceta, para medir el atraso" begin
+    connection = Brote.open_store(fresh_archive())
+    Brote.record!(connection, BULLETIN; url = "x", sha256 = "nueva")
+    # La misma gaceta otra vez: nada cambió, y aun así sus últimas semanas quedan.
+    DBInterface.execute(connection, "DELETE FROM revision")
+    Brote.record!(connection, BULLETIN; url = "x", sha256 = "nueva")
+    codes = sort!(collect(keys(TRUTH.drawn)))
+    report = only(Brote.load_reports(connection, codes))
+    @test report.week == EpiWeek(2026, 49) && all(i -> Brote.drawn(report, i), eachindex(codes))
+    @test report.recent[1, :] == reverse(TRUTH.drawn[codes[1]][2026][end-Brote.DELAYS:end])
+    # Una gaceta de enero trae semanas de dos años, y falta la curva de una provincia.
+    DBInterface.execute(connection, "DELETE FROM revision")
+    for ago in 0:Brote.DELAYS
+        w = EpiWeek(2027, 2) - ago
+        DBInterface.execute(connection, "INSERT INTO revision VALUES (2027, 2, ?, ?, ?, ?)", (codes[1], w.year, w.week, 100 + ago))
+    end
+    january = only(Brote.load_reports(connection, codes))
+    @test january.recent[1, :] == 100:100+Brote.DELAYS
+    @test Brote.drawn(january, 1) && !Brote.drawn(january, 2)
+end

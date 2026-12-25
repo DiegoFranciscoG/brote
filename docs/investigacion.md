@@ -45,7 +45,7 @@ Las señales, los días y los cuidados salen de aquí. La página es la del arch
 | 12 | [Lowe y otros, *Climate services for health: predicting the evolution of the 2016 dengue season in Machala, Ecuador*, *The Lancet Planetary Health* 1(4), 2017](https://doi.org/10.1016/S2542-5196(17)30064-5) | Antecedente en Ecuador: usa el clima y El Niño para anticipar la temporada de una ciudad con meses. brote mira algo distinto, todas las provincias y pocas semanas. |
 | 13 | [Wu y otros, *Ensemble approaches for short-term dengue fever forecasts*, *PNAS* 122(33), 2025](https://doi.org/10.1073/pnas.2422335122) | En 187 lugares ningún modelo gana siempre. Por eso el examen se hace y se muestra provincia por provincia. |
 | 14 | [*2024 Dengue Forecasting Sprint* de Brasil, *PNAS*](https://doi.org/10.1073/pnas.2508989123) | Calificar pronósticos con margen, no solo con un número, y siempre contra una referencia. |
-| 15 | [Codeço y otros, *InfoDengue: a nowcasting system for the surveillance of dengue fever transmission*, bioRxiv 046193](https://www.biorxiv.org/content/10.1101/046193) | Los últimos datos llegan incompletos. brote lo mide y lo avisa; corregirlo está pendiente. |
+| 15 | [Codeço y otros, *InfoDengue: a nowcasting system for the surveillance of dengue fever transmission*, bioRxiv 046193](https://www.biorxiv.org/content/10.1101/046193) | Los últimos datos llegan incompletos. brote mide cuánto les falta y los completa antes de predecir. |
 | 16 | [Bosse y otros, *Scoring epidemiological forecasts on transformed scales*, *PLOS Computational Biology* (2023)](https://doi.org/10.1371/journal.pcbi.1011393) | Calificar en escala logarítmica, para que una provincia grande no decida sola el resultado. |
 | 17 | [Bortman, *Elaboración de corredores o canales endémicos mediante planillas de cálculo*, *Rev Panam Salud Pública* (1999)](https://iris.paho.org/handle/10665.2/8562) | Lo normal de cada semana, con los cinco años anteriores. |
 
@@ -62,11 +62,14 @@ No se encontró para Ecuador una serie semanal por provincia que se actualice so
 
 - **El lector.** 3430 de 3432 semanas de provincia entre 2022 y 2024 son idénticas a la base de vigilancia. En 2025 coinciden 687 de 792; las demás cambiaron después, porque los casos se reportan tarde.
 - **El 2021 de la gaceta.** Ocho provincias están completas. En las otras catorce faltan casos: Guayas dibuja 6519 y la base tiene 8251; Manabí, 502 y 3237.
+- **El atraso.** Con 18 gacetas de 2026, de la semana 31 a la 49, una semana recién publicada termina 19 % más alta; la anterior, 9 %; la de once semanas atrás, 0,1 %. Es la razón entre lo que dicen dos gacetas seguidas de la misma semana, sumando las provincias: el método *chain ladder*, que usan los seguros para sus reclamos tardíos.
+- **El cálculo con lo que se sabía.** Sin completar el atraso empataba con la regla simple. Completándolo se equivoca 8,7 % menos, en 9 gacetas.
 - **El cálculo.** Medido solo en 2025 y 2026, la ventaja es parecida a la del examen completo, y con tan pocas semanas no se puede asegurar para las distancias de cuatro a seis.
 
 ## Supuestos
 
-- **Los números finales.** El examen usa los casos ya corregidos. Lo que se sabía cada semana era algo menos, y el error real será algo mayor. Con las gacetas que se guarden desde ahora se podrá medir.
+- **El mismo atraso en todas partes.** Lo que falta se mide para el país y se aplica igual a cada provincia. Con más gacetas se podrá medir una por una.
+- **Los números finales tampoco son finales.** Para calificar se esperan cuatro semanas. A esa edad todavía falta cerca de 2 %.
 - **Notificado no es contagiado.** Quien no fue al médico no aparece, y una provincia que reporta mejor parece tener más dengue.
 - **La provincia es la del establecimiento**, no siempre la de la persona o la del contagio.
 - **La guía de la fiebre no la revisó un médico.** Se copió de las fuentes citadas y se simplificó el lenguaje. Conviene esa revisión antes de recomendarla en un centro de salud.

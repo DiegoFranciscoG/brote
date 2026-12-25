@@ -39,7 +39,8 @@ CREATE TABLE registry_case (
     PRIMARY KEY (code, year, week)
 );
 
--- Cada número que apareció o cambió, y la gaceta que lo trajo.
+-- Cada número que apareció o cambió, y la gaceta que lo trajo. Las 13 últimas semanas de cada gaceta
+-- están siempre, cambien o no: con ellas se mide el atraso con que se reporta.
 CREATE TABLE revision (
     bulletin_year INTEGER NOT NULL,
     bulletin_week INTEGER NOT NULL,
@@ -107,4 +108,27 @@ CREATE TABLE exam_province (
     predictions INTEGER NOT NULL,
     gain        DOUBLE NOT NULL,
     PRIMARY KEY (made_year, made_week, code)
+);
+
+-- El atraso: por cuánto se multiplica cada una de las últimas semanas para llegar a lo que tendrá al final.
+CREATE TABLE delay (
+    made_year INTEGER NOT NULL,
+    made_week INTEGER NOT NULL,
+    weeks_ago INTEGER NOT NULL,
+    factor    DOUBLE NOT NULL,
+    PRIMARY KEY (made_year, made_week, weeks_ago)
+);
+
+-- El examen de campo: predecir con lo que decía cada gaceta el día que salió.
+CREATE TABLE field_exam (
+    made_year    INTEGER NOT NULL,
+    made_week    INTEGER NOT NULL,
+    horizon      INTEGER NOT NULL,
+    bulletins    INTEGER NOT NULL,
+    predictions  INTEGER NOT NULL,
+    score        DOUBLE NOT NULL,
+    simple_score DOUBLE NOT NULL,
+    inside50     DOUBLE NOT NULL,
+    inside90     DOUBLE NOT NULL,
+    PRIMARY KEY (made_year, made_week, horizon)
 );

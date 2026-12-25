@@ -54,6 +54,14 @@ export function currentForecast(province: Province, today: string): ForecastWeek
   return province.forecast.find((f) => f.starts <= today && today < addDays(f.starts, 7)) ?? null;
 }
 
+/** De cada cien veces, cuántas cayó el número real en cada franja, juntando todas las distancias. */
+export function hits(rows: { predictions: number; inside50: number; inside90: number }[]): [number, number] {
+  const total = rows.reduce((sum, row) => sum + row.predictions, 0);
+  const share = (pick: (row: (typeof rows)[number]) => number) =>
+    Math.round((100 * rows.reduce((sum, row) => sum + pick(row) * row.predictions, 0)) / Math.max(1, total));
+  return [share((row) => row.inside50), share((row) => row.inside90)];
+}
+
 /** Días desde el último día contado. Las gacetas salen cada semana: con más de tres, algo pasó. */
 export function daysOld(bulletin: Brote["bulletin"], today: string): number {
   return daysBetween(bulletin.cutoff, today);

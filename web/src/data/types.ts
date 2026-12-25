@@ -63,6 +63,16 @@ export interface ExamRow {
   inside90: number;
 }
 
+/** El examen con lo que decía cada gaceta el día que salió, antes de las correcciones. */
+export interface FieldRow {
+  horizon: number;
+  bulletins: number;
+  predictions: number;
+  gain: number;
+  inside50: number;
+  inside90: number;
+}
+
 export interface LateReport {
   year: number;
   week: number;
@@ -93,6 +103,10 @@ export interface Brote {
   };
   provinces: Province[];
   exam: ExamRow[];
+  /** Vacío mientras no haya gacetas suficientes para medir el atraso. */
+  field: FieldRow[];
+  /** Por cuánto se multiplica cada semana reciente para llegar a su número final. La primera es la última publicada. */
+  delay: number[];
   /** Semanas de provincia comparadas con la base de vigilancia del Ministerio, y cuántas son idénticas. */
   contrast: { compared: number; equal: number };
   late: LateReport[];

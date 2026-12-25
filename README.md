@@ -193,7 +193,20 @@ En promedio la ventaja es pequeña. Por provincia cambia mucho: 26 % en Guayas, 
 
 - El margen de 9 de cada 10 acertó 89 veces de cada 100. El de 1 de cada 2, 48.
 - El error es el puntaje de intervalos ponderado, en escala logarítmica. Resultado de la gaceta 49; se repite con cada una.
-- **Lo que este examen no ve:** usa los números ya corregidos, no los que se conocían cada semana. En la práctica la última semana llega incompleta y el error real es algo mayor.
+
+### Con lo que se sabía cada semana
+
+Ese examen usa los números ya corregidos. En la práctica la última semana llega incompleta: al comparar gacetas seguidas, una semana recién publicada termina 19 % más alta. El cálculo la completa antes de mirar hacia adelante, y se vuelve a examinar con lo que decía cada gaceta el día que salió.
+
+| En 9 gacetas de 2026, 748 predicciones | Sin completar | Completando el atraso |
+|---|---|---|
+| Error frente a la regla simple | 0,7 % más | 8,7 % menos |
+| Acierto del margen de 1 de cada 2 | 35 de cada 100 | 43 de cada 100 |
+| Acierto del margen de 9 de cada 10 | 83 de cada 100 | 87 de cada 100 |
+
+- El atraso se mide solo con las gacetas anteriores a cada predicción.
+- **Son pocas gacetas, y de una sola temporada.** La ventaja puede cambiar cuando haya más.
+- **Este año se quedó corto.** Donde hubo 30 casos o más, el número real pasó del valor central 82 de cada 100 veces: el dengue subió en meses en que suele bajar.
 
 ![El examen del cálculo, por distancia y por provincia](docs/img/examen.webp)
 
@@ -224,13 +237,15 @@ Modelo de amenazas en [SECURITY.md](SECURITY.md).
 - **El cálculo se gana su lugar en cada provincia.** Un promedio nacional favorable no basta para mostrarle un pronóstico a Pichincha.
 - **Una señal basta.** La guía pide atención inmediata con un solo signo de alarma, así que la app no suma puntos ni pondera.
 - **Solo señales que se ven en casa.** La guía incluye el hematocrito y el tamaño del hígado, que necesitan examen. No están en la lista, y la página lo dice.
+- **Dos exámenes, y hay que pasar los dos.** El largo dice si el cálculo sirve en general; el de campo, si sirve con los números incompletos de cada semana.
 - **Los CSV son la base.** Se leen en GitHub, y el historial muestra qué corrigió el Ministerio y cuándo.
 - **Sin clima, por ahora.** Hay trabajos que usan lluvia y temperatura para anticipar la temporada con meses. Aquí se miran seis semanas y no se probó si el clima agrega algo; cada fuente más es otra que puede fallar un día.
 
 ## Roadmap
 
-- [ ] Medir el error con los números tal como salieron cada semana, cuando haya suficientes gacetas guardadas
-- [ ] Corregir la última semana por el atraso con que se notifica
+- [x] Medir el error con los números tal como salieron cada semana
+- [x] Completar las últimas semanas por el atraso con que se notifica
+- [ ] Leer las gacetas con el formato de enero a julio de 2026, que trae tasas y no casos por provincia
 - [ ] Pedir al Ministerio la serie de Carchi y Tungurahua, que la gaceta no dibuja
 - [ ] Probar si la lluvia y la temperatura mejoran el examen
 - [ ] Revisar la guía de la fiebre con un médico de atención primaria

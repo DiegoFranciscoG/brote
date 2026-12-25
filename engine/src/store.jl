@@ -10,7 +10,8 @@ struct Archive
 end
 path(a::Archive, name) = joinpath(a.dir, name)
 
-const TABLE_FILES = ["bulletin", "weekly_case", "registry_case", "revision", "province_total", "national_history", "forecast", "exam", "exam_province"]
+const TABLE_FILES = ["bulletin", "weekly_case", "registry_case", "revision", "province_total", "national_history", "forecast", "exam", "exam_province",
+    "delay", "field_exam"]
 
 rows(connection, query, args = ()) = DBInterface.execute(connection, query, args)
 
@@ -54,6 +55,8 @@ const ORDER = Dict(
     "forecast" => "made_year, made_week, code, year, week",
     "exam" => "made_year, made_week, horizon",
     "exam_province" => "made_year, made_week, code",
+    "delay" => "made_year, made_week, weeks_ago",
+    "field_exam" => "made_year, made_week, horizon",
 )
 
 "Vuelve a escribir los CSV, siempre en el mismo orden para que los cambios se vean en el historial."
@@ -108,14 +111,16 @@ function record!(connection, b::Bulletin; url, sha256)
         stage!(connection, "incoming", "code VARCHAR, year INTEGER, week INTEGER, cases INTEGER",
             ((code, year, week, n) for (code, chart) in [(COUNTRY, b.national); collect(b.provinces)]
              for (year, cases) in chart.years for (week, n) in enumerate(cases)))
+        # Las últimas semanas se guardan siempre, cambien o no: con ellas se mide el atraso.
+        fresh = b.week - DELAYS
         # Una gaceta vieja que se lee después sirve para saber qué dijo de su año, no para pisar lo nuevo.
         late = newest !== nothing && b.week < newest
-        late && DBInterface.execute(connection, "DELETE FROM incoming WHERE year < ?", (y,))
+        late && DBInterface.execute(connection, "DELETE FROM incoming WHERE year < ? AND (year, week) < (?, ?)", (y, fresh.year, fresh.week))
         DBInterface.execute(connection, """
             INSERT OR REPLACE INTO revision
             SELECT ?, ?, i.* FROM incoming i
             LEFT JOIN weekly_case w USING (code, year, week)
-            WHERE w.cases IS DISTINCT FROM i.cases""", (y, w))
+            WHERE w.cases IS DISTINCT FROM i.cases OR (i.year, i.week) >= (?, ?)""", (y, w, fresh.year, fresh.week))
         late || DBInterface.execute(connection, "INSERT OR REPLACE INTO weekly_case SELECT * FROM incoming")
         stage!(connection, "incoming_total",
             "code VARCHAR, cases INTEGER, warning INTEGER, severe INTEGER, rate DOUBLE",
@@ -183,17 +188,38 @@ function load_series(connection)
     return CaseSeries(curves)
 end
 
+"Lo que dijo cada gaceta guardada de sus últimas semanas, con las provincias en el orden de `codes`."
+function load_reports(connection, codes)
+    place = Dict(code => i for (i, code) in enumerate(codes))
+    reports = Dict{EpiWeek,Report}()
+    for row in rows(connection, "SELECT * FROM revision WHERE code <> '$COUNTRY'")
+        row.week <= weeks_in_year(row.year) && haskey(place, row.code) || continue
+        made = EpiWeek(row.bulletin_year, row.bulletin_week)
+        ago = made - EpiWeek(row.year, row.week)
+        0 <= ago <= DELAYS || continue
+        report = get!(() -> Report(made, fill(-1, length(codes), DELAYS + 1)), reports, made)
+        report.recent[place[row.code], ago+1] = row.cases
+    end
+    return sort!(collect(values(reports)); by = r -> r.week)
+end
+
 """
 Examina el cálculo con todo lo que hay hasta ahora y guarda el pronóstico de las distancias y las
 provincias que pasaron. Donde no le gana a la regla simple no se guarda, y la página lo dice.
+
+Son dos exámenes. El largo usa los números ya corregidos, desde 2023. El de campo usa lo que decía cada
+gaceta el día que salió, y también hay que pasarlo.
 """
 function forecast!(connection)
     series = load_series(connection)
     made = last_week(series)
+    reports = load_reports(connection, series.codes)
+    share = missing_share(reports, made)
+    field = judge(field_exam(series, reports); rival = "promedio")
     graded = exam(series)
     verdicts = judge(graded)
     by_province = judge_provinces(graded, verdicts)
-    for table in ("exam", "exam_province", "forecast")
+    for table in ("exam", "exam_province", "forecast", "delay", "field_exam")
         DBInterface.execute(connection, "DELETE FROM $table WHERE made_year = ? AND made_week = ?", (made.year, made.week))
     end
     for v in verdicts
@@ -206,10 +232,18 @@ function forecast!(connection)
         DBInterface.execute(connection, "INSERT INTO exam_province VALUES (?, ?, ?, ?, ?)",
             (made.year, made.week, series.codes[p.province], p.predictions, round(p.gain; digits = 4)))
     end
+    for (k, factor) in enumerate(share)
+        DBInterface.execute(connection, "INSERT INTO delay VALUES (?, ?, ?, ?)", (made.year, made.week, k - 1, round(factor; digits = 4)))
+    end
+    for v in field
+        DBInterface.execute(connection, "INSERT INTO field_exam VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (made.year, made.week, v.horizon, v.origins, v.predictions, round(v.score; digits = 4), round(v.simple_score; digits = 4),
+                round(v.inside50; digits = 3), round(v.inside90; digits = 3)))
+    end
     passed = Set(p.province for p in by_province if p.gain > 0)
-    panel, origin = Panel(series), length(series)
-    profile = seasonal_profile(series)
-    for v in filter(publishable, verdicts)
+    panel, origin = Panel(complete(series, share)), length(series)
+    profile = seasonal_profile(panel.series)
+    for v in approved(verdicts, field)
         rule = fit_rule(panel, profile, origin, v.horizon)
         target = made + v.horizon
         for (i, code) in enumerate(series.codes)

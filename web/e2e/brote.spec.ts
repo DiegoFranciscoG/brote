@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { hits } from "../src/data/series";
 import type { Brote } from "../src/data/types";
 import { addDays } from "../src/data/weeks";
 import { count } from "../src/data/words";
@@ -59,6 +60,20 @@ test("la llanta gira con el teclado, con los botones y arrastrando", async ({ pa
   await page.mouse.move(x + box.width * 0.28, y - box.height * 0.28, { steps: 8 });
   await page.mouse.up();
   expect(Number(await wheel.getAttribute("aria-valuenow"))).toBeLessThan(start - 4);
+});
+
+test("dice cuánto acertó con lo que se sabía cada semana y cuánto le falta a la última", async ({ page }) => {
+  test.skip(brote.field.length === 0, "todavía no hay gacetas suficientes para medirlo");
+  const [half, most] = hits(brote.field);
+  await page.goto("./#/provincia/guayas");
+  await expect(
+    page.getByText(`cayó ${half} de cada 100 veces en la franja oscura y ${most} en la clara`),
+  ).toBeVisible();
+  const growth = Math.round(((brote.delay[0] ?? 1) - 1) * 100);
+  await expect(page.getByText(`y suele terminar ${growth} % más alta`)).toBeVisible();
+  await page.goto("./#/datos");
+  await expect(page.getByRole("heading", { name: "Con lo que se sabía cada semana" })).toBeVisible();
+  await expect(page.getByText(`En ${brote.field[0]?.bulletins} gacetas`)).toBeVisible();
 });
 
 test("una provincia sin curva lo dice en vez de inventar", async ({ page }) => {

@@ -13,6 +13,9 @@ erDiagram
   bulletin ||--o{ revision : cambia
   weekly_case ||--o{ revision : "queda en"
   exam ||--o{ forecast : autoriza
+  field_exam ||--o{ forecast : autoriza
+  revision ||--o{ delay : mide
+  delay ||--o{ forecast : completa
   exam_province ||--o{ forecast : autoriza
 
   province {
@@ -81,6 +84,18 @@ erDiagram
     varchar code PK
     double gain
   }
+  field_exam {
+    int made_week PK
+    int horizon PK
+    int bulletins
+    double score
+    double simple_score
+  }
+  delay {
+    int made_week PK
+    int weeks_ago PK
+    double factor
+  }
 ```
 
 `national_history` va aparte: los casos semanales del país desde 2014, de OpenDengue. El código `00` es el país.
@@ -92,10 +107,12 @@ erDiagram
 | `bulletin` | Una fila por gaceta. Con huella SHA-256 si se leyó entera; sin ella si solo se conoce su total |
 | `weekly_case` | Lo que mide el lector en la última gaceta, sin tocar |
 | `registry_case` | Lo mismo según la base de vigilancia, hasta la semana 36 de 2025 |
-| `revision` | Cada número que apareció o cambió, y con qué gaceta. De aquí sale cuánto crecen las semanas viejas |
+| `revision` | Cada número que apareció o cambió, y con qué gaceta. Las 13 últimas semanas de cada gaceta están siempre: de aquí sale el atraso |
 | `province_total` | La tabla de la gaceta: total del año, casos con signos de alarma, graves y tasa |
 | `forecast` | Pronóstico, solo de las distancias y provincias que pasaron el examen |
-| `exam`, `exam_province` | El examen, por distancia y por provincia |
+| `exam`, `exam_province` | El examen largo, por distancia y por provincia, con los números ya corregidos |
+| `field_exam` | El examen de campo: predecir con lo que decía cada gaceta el día que salió |
+| `delay` | Por cuánto se multiplica cada una de las 12 últimas semanas para llegar a su número final |
 
 ## De un trazo a un número
 
@@ -118,7 +135,8 @@ La vista `case_week` elige uno por semana y dice de dónde salió:
 - **La semana 53 de 2021.** El Ministerio la anota, aunque ese año tuvo 52: son el 1 y el 2 de enero. Queda guardada, y no entra en las gráficas ni en el cálculo.
 - **Lo normal.** Canal endémico: los cinco años anteriores, cada semana con sus dos vecinas. Son 15 valores; la franja va del percentil 25 al 75 y el centro es la mediana.
 - **Cuántas veces lo normal.** Promedio de las cuatro últimas semanas entre la mediana. No se calcula si lo normal es menos de un caso, porque dividir para casi cero infla.
-- **Pronóstico.** Existe si la distancia le gana a la regla simple con 95 % de confianza y la provincia tiene ventaja sumando las seis distancias.
+- **Atraso.** Se comparan gacetas seguidas de los últimos seis meses: cuánto dicen de la misma semana, sumando las provincias. Hacen falta cuatro pares; con menos no se corrige nada. Solo cambia lo que entra al cálculo: la página muestra lo que dijo el Ministerio.
+- **Pronóstico.** Existe si la distancia le gana a la regla simple con 95 % de confianza en el examen largo, si no pierde en el de campo, y si la provincia tiene ventaja sumando las seis distancias.
 
 ## Lo que lee la página
 
@@ -130,7 +148,8 @@ La vista `case_week` elige uno por semana y dice de dónde salió:
 | `bulletin` | Semana, corte, casos, muertes y dirección de la última gaceta |
 | `country` | Serie del país, lo normal y la historia desde 2014 |
 | `provinces` | 24 provincias: total del año y, en 22, serie semanal, lo normal, situación, ventaja del cálculo y pronóstico |
-| `exam`, `contrast`, `late` | El examen, la comparación con la base y cuánto creció después cada gaceta |
+| `exam`, `field`, `delay` | Los dos exámenes y cuánto le falta a cada semana reciente |
+| `contrast`, `late` | La comparación con la base y cuánto creció después cada gaceta |
 
 ## Lo que queda en el teléfono
 

@@ -1,4 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
+import { hits } from "../data/series";
 import type { Brote } from "../data/types";
 import { cases, count, dayInEcuador, decimal, longDay, percent } from "../data/words";
 import { SOURCES } from "../fever/guide";
@@ -15,8 +16,9 @@ export function How(props: { brote: Brote }) {
   const gains = createMemo(() => props.brote.exam.map((row) => row.gain));
   const tests = () => props.brote.exam[0]?.predictions ?? 0;
   const late = () => props.brote.late.findLast((row) => row.now > row.said);
-  const mean = (pick: (row: Brote["exam"][number]) => number) =>
-    props.brote.exam.reduce((sum, row) => sum + pick(row), 0) / Math.max(1, props.brote.exam.length);
+  const field = () => props.brote.field;
+  const measured = createMemo(() => hits(field().length > 0 ? field() : props.brote.exam));
+  const growth = () => (props.brote.delay[0] ?? 1) - 1;
 
   return (
     <div class="how">
@@ -68,10 +70,20 @@ export function How(props: { brote: Brote }) {
         <Gains brote={props.brote} />
         <h3>No acierta igual en todas las provincias</h3>
         <ByProvince brote={props.brote} />
+        <Show when={field().length > 0}>
+          <h3>Con lo que se sabía cada semana</h3>
+          <p>
+            Ese examen usa los números ya corregidos. El otro es más duro: predecir con lo que decía cada gaceta el día
+            que salió. En {field()[0]?.bulletins} gacetas, el cálculo se equivocó entre{" "}
+            {percent(Math.min(...field().map((row) => row.gain)))} y{" "}
+            {percent(Math.max(...field().map((row) => row.gain)))} menos que la regla simple.
+            {(field()[0]?.bulletins ?? 0) < 26 && " Son pocas todavía: con más gacetas, esa ventaja puede cambiar."}
+          </p>
+        </Show>
         <p>
-          Cuando dice «entre tanto y tanto», el número real cae ahí {percent(mean((row) => row.inside50))} de las veces,
-          y en la franja más ancha {percent(mean((row) => row.inside90))}. El examen se repite con cada gaceta. Si el
-          cálculo deja de ganarle a la regla simple, la página se queda con lo notificado.
+          Cuando dice «entre tanto y tanto», el número real cayó ahí {measured()[0]} de cada 100 veces, y en la franja
+          más ancha {measured()[1]}. Todo se vuelve a medir con cada gaceta. Si el cálculo deja de ganarle a la regla
+          simple, la página se queda con lo notificado.
         </p>
       </section>
 
@@ -84,6 +96,13 @@ export function How(props: { brote: Brote }) {
               {cases(row().said)}; ahora, para esas mismas semanas, suma {count(row().now)}. Por eso el último taco de
               la llanta casi siempre se queda corto.
             </p>
+            <Show when={growth() >= 0.01}>
+              <p>
+                Al comparar gacetas seguidas, una semana recién publicada termina {percent(growth(), 0)} más alta. El
+                cálculo suma lo que falta antes de mirar hacia adelante. La llanta no: muestra lo que dijo el
+                Ministerio.
+              </p>
+            </Show>
           </section>
         )}
       </Show>

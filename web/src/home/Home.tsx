@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
-import { currentForecast, daysOld, timeline } from "../data/series";
+import { currentForecast, daysOld, hits, timeline } from "../data/series";
 import type { Brote, Province } from "../data/types";
-import { cases, count, dayInEcuador, explanation, headline, longDay, weekSpan } from "../data/words";
+import { cases, count, dayInEcuador, explanation, headline, longDay, percent, weekSpan } from "../data/words";
 import { PICTURES } from "../round/pictures";
 import { PLACES } from "../round/places";
 import { CalendarLinks } from "./CalendarLinks";
@@ -15,6 +15,9 @@ export function Home(props: { brote: Brote; province: Province; today: string; c
   const weeks = createMemo(() => (props.province.weekly ? timeline(props.province, props.brote.bulletin, PAST) : []));
   const last = () => props.province.weekly?.[props.brote.bulletin.year]?.[props.brote.bulletin.week - 1];
   const current = () => currentForecast(props.province, props.today);
+  const measured = createMemo(() => hits(props.brote.field.length > 0 ? props.brote.field : props.brote.exam));
+  /** Cuánto le falta a la última semana publicada, según cómo crecieron las anteriores. */
+  const growth = () => (props.brote.delay[0] ?? 1) - 1;
   const names = createMemo(() => [...props.brote.provinces].sort((a, b) => a.name.localeCompare(b.name, "es")));
 
   return (
@@ -93,14 +96,15 @@ export function Home(props: { brote: Brote; province: Province; today: string; c
                   {(week) => (
                     <>
                       Esta semana, {weekSpan(week().starts)}, brote calcula entre {count(week().low50)} y{" "}
-                      {cases(week().high50)}. La última semana que contó el Ministerio cerró con {count(last() ?? 0)}.
+                      {cases(week().high50)}. La última semana que contó el Ministerio va en {count(last() ?? 0)}
+                      {growth() >= 0.01 && `, y suele terminar ${percent(growth(), 0)} más alta`}.
                     </>
                   )}
                 </Show>
               </p>
               <p>
-                Una de cada dos veces el número real cae en la franja oscura, y nueve de cada diez en la clara.{" "}
-                <a href="#/datos">Cuánto acierta y cuánto no</a>.
+                En las predicciones que ya se pudieron comprobar, el número real cayó {measured()[0]} de cada 100 veces
+                en la franja oscura y {measured()[1]} en la clara. <a href="#/datos">Cuánto acierta y cuánto no</a>.
               </p>
             </Show>
           </div>

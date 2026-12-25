@@ -22,7 +22,8 @@ const DAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "
 
 export const count = (n: number): string => whole.format(Math.round(n));
 export const decimal = (n: number): string => tenth.format(n);
-export const percent = (share: number): string => `${tenth.format(share * 100)} %`;
+export const percent = (share: number, digits: 0 | 1 = 1): string =>
+  `${(digits ? tenth : whole).format(share * 100)} %`;
 
 export function cases(n: number): string {
   const rounded = Math.round(n);
