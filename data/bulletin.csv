@@ -1,9 +1,10 @@
 year,week,cutoff,cases,deaths,checks_passed,checks_total,url,sha256
-2026,41,2026-10-17,41647,,,,https://www.salud.gob.ec/wp-content/uploads/2026/10/ETV_Gaceta_41.pdf,
-2026,43,2026-10-31,44984,,,,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_43.pdf,
+2026,39,2026-10-03,38607,42,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/10/ETV_Gaceta_39.pdf,be93abad75c75f958bf588b118c2dd229578772e9d2442ad49a3955f028b7943
+2026,41,2026-10-17,41647,43,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/10/ETV_Gaceta_41.pdf,decd710e03b4f2356b03981e2d35a34a9facc7a5208435f0eaa0da6fafd0f9d6
+2026,43,2026-10-31,44984,47,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_43.pdf,cc3dff5bc5b84b89ea67952c134501d861cf760413c19572ce7a62e2459cedb5
 2026,44,2026-11-07,46441,,,,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_44.pdf,
-2026,45,2026-11-14,48422,,,,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_45.pdf,
+2026,45,2026-11-14,48422,50,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_45.pdf,26fa1e8d9a3dd5bb7fa983d1b659b6655af0d0523fddf5b8817da33a00fe4cb5
 2026,46,2026-11-21,50261,,,,https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_46_.pdf,
 2026,47,2026-11-28,52134,,,,https://www.salud.gob.ec/wp-content/uploads/2026/12/ETV_Gaceta_47.pdf,
-2026,48,2026-12-05,54363,,,,https://www.salud.gob.ec/wp-content/uploads/2026/12/ETV_Gaceta_48.pdf,
+2026,48,2026-12-05,54363,61,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/12/ETV_Gaceta_48.pdf,8498d5576beb56d662336ac2f097210b7b57d8f61e8d34eeebde2bb2b36b27c0
 2026,49,2026-12-12,56629,63,39,39,https://www.salud.gob.ec/wp-content/uploads/2026/12/ETV_Gaceta_49.pdf,4d1416f8f9b6e7c89d8f306f170edd6e39dbf73ecf643cf3aed9fb3e73403944
