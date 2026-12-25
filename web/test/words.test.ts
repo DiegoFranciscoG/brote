@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Now } from "../src/data/types";
-import { cases, count, explanation, headline, shortSpan, weekSpan } from "../src/data/words";
+import { cases, count, dayInEcuador, explanation, headline, shortSpan, weekSpan } from "../src/data/words";
 
 const now = (over: Partial<Now>): Now => ({
   cases: 572.5,
@@ -18,6 +18,11 @@ describe("cómo se dicen las cifras", () => {
     expect(count(1949)).toBe("1.949");
     expect(cases(1)).toBe("1 caso");
     expect(cases(0)).toBe("0 casos");
+  });
+
+  it("dice el día de Ecuador, no el de Greenwich", () => {
+    expect(dayInEcuador("2026-12-25T00:31:28Z")).toBe("2026-12-24");
+    expect(dayInEcuador("2026-12-25T11:17:00Z")).toBe("2026-12-25");
   });
 
   it("nombra la semana aunque cambie de mes", () => {

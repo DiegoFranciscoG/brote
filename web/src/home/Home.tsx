@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { currentForecast, daysOld, timeline } from "../data/series";
 import type { Brote, Province } from "../data/types";
-import { cases, count, explanation, headline, longDay, weekSpan } from "../data/words";
+import { cases, count, dayInEcuador, explanation, headline, longDay, weekSpan } from "../data/words";
 import { PICTURES } from "../round/pictures";
 import { PLACES } from "../round/places";
 import { CalendarLinks } from "./CalendarLinks";
@@ -140,7 +140,7 @@ function Freshness(props: { brote: Brote; today: string }) {
   return (
     <p class="fresh">
       Gaceta de la semana {props.brote.bulletin.week}, con casos hasta el {longDay(props.brote.bulletin.cutoff)}. brote
-      buscó una nueva el {longDay(props.brote.checkedAt)}.
+      buscó una nueva el {longDay(dayInEcuador(props.brote.checkedAt))}.
       <Show when={props.brote.problem}>
         {(problem) => (
           <strong>

@@ -1,6 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import type { Brote } from "../data/types";
-import { cases, count, decimal, longDay, percent } from "../data/words";
+import { cases, count, dayInEcuador, decimal, longDay, percent } from "../data/words";
 import { SOURCES } from "../fever/guide";
 import { ROUND_SOURCE } from "../round/places";
 import { History } from "./History";
@@ -147,7 +147,7 @@ export function How(props: { brote: Brote }) {
           </li>
         </ul>
         <p class="small">
-          brote buscó gaceta nueva el {longDay(props.brote.checkedAt)}.
+          brote buscó gaceta nueva el {longDay(dayInEcuador(props.brote.checkedAt))}.
           <Show when={props.brote.problem}>{(problem) => <> No pudo leerla: {problem().message}.</>}</Show>
         </p>
       </section>

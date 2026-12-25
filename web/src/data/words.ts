@@ -34,6 +34,11 @@ export function longDay(day: string): string {
   return `${date.getUTCDate()} de ${MONTHS[date.getUTCMonth()]}`;
 }
 
+/** Día en Ecuador de un instante en UTC: a las siete de la noche allá ya es mañana en UTC. */
+export function dayInEcuador(instant: string): string {
+  return new Date(Date.parse(instant) - 5 * 3_600_000).toISOString().slice(0, 10);
+}
+
 export function shortDay(day: string): string {
   const date = parseDay(day);
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]?.slice(0, 3)}`;
